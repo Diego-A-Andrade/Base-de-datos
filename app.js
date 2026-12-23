@@ -908,7 +908,7 @@ async function vDoc(id, pag) {
 const CON = (() => { const c = window.CONEXION || {}, url = (c.url || '').trim().replace(/\/+$/, ''), clave = (c.clave || '').trim(); return url && clave ? {url, clave} : null; })();
 const claveSecreta = CON && (/^sb_secret_/.test(CON.clave) || (() => { try { return JSON.parse(atob(CON.clave.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } })());
 let ses = CON ? await leer('ajustes', 'sesion') || null : null, ultimoIntento = 0, renovando = null;
-for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas']) aj[k] = await leer('ajustes', k);
+for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab']) aj[k] = await leer('ajustes', k);
 const sinc = {va: false, texto: '', hecho: 0, total: 0, espera: null, error: ''};
 const puedeEditar = () => !CON || !!(ses?.perfil?.activo && ses.perfil.editor), esJef = () => !!ses?.perfil?.jefatura, esAdmin = () => !!(ses?.perfil?.activo && ses.perfil.admin);
 const guardarSes = () => escribir([['ajustes', ses, 'sesion']]);
@@ -957,7 +957,7 @@ async function sincronizar(manual) {
   try {
     const [pf] = await pedir('/rest/v1/perfiles?select=*&id=eq.' + ses.id), antes = JSON.stringify(ses.perfil);
     ses.perfil = pf || {...ses.perfil, activo: false}; await guardarSes(); repintar = JSON.stringify(ses.perfil) !== antes;
-    if (!ses.perfil.activo) { await borrarDelTelefono(); repintar = true; return; }
+    if (!ses.perfil.activo) { await borrarDelTelefono(); await ajustar('trab', undefined); repintar = true; return; }
     await sincronizarTerreno(); await sincronizarControl();
     const [sa, st, sd] = await Promise.all([todasLasFilas('areas', 'orden,id'), todasLasFilas('tipos', 'orden,id'), todasLasFilas('documentos', 'id')]);
     // 1. retirar lo que ya no está publicado o ya no puede ver
@@ -1110,7 +1110,7 @@ function vEntrar() {
 }
 async function entrar(correo, pass) {
   const j = await auth('token?grant_type=password', {email: correo, password: pass}), previo = await leer('ajustes', 'ultimo');
-  if (previo && previo !== j.user.id) { await borrarDelTelefono(true); await ajustar('sigo', undefined); await ajustar('nube', undefined); await ajustar('listas', undefined); await ajustar('leidas', undefined); await ajustar('porEnviar', undefined); for (const k of ['control', 'vig', 'obs', 'obsEnviar', 'obsVistas']) await ajustar(k, undefined); } // otra persona en el mismo teléfono
+  if (previo && previo !== j.user.id) { await borrarDelTelefono(true); await ajustar('sigo', undefined); await ajustar('nube', undefined); await ajustar('listas', undefined); await ajustar('leidas', undefined); await ajustar('porEnviar', undefined); for (const k of ['control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'ultimaSalida']) await ajustar(k, undefined); } // otra persona en el mismo teléfono
   ses = {...tomar(j), id: j.user.id, correo: j.user.email, perfil: null};
   const [pf] = await pedir('/rest/v1/perfiles?select=*&id=eq.' + ses.id); ses.perfil = pf || {activo: false};
   await ajustar('ultimo', ses.id); await guardarSes(); salidas = await misSalidas(); history.replaceState(history.state, '', '#'); pintar(); sincronizar();
@@ -1121,7 +1121,7 @@ function vEspera() {
 }
 async function salir() {
   const t = ses?.acceso; if (t && navigator.onLine) auth('logout?scope=local', undefined, 'POST', t).catch(() => {});
-  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube'], ['ajustes', null, 'listas'], ['ajustes', null, 'leidas'], ['ajustes', null, 'porEnviar'], ...['control', 'vig', 'obs', 'obsVistas'].map(k => ['ajustes', null, k])]); aj.control = aj.vig = aj.obs = aj.obsVistas = undefined; aj.sincronizado = 0; aj.sigo = aj.nube = aj.listas = aj.leidas = aj.porEnviar = undefined; q = ''; cerrarHoja(); pintar();
+  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube'], ['ajustes', null, 'listas'], ['ajustes', null, 'leidas'], ['ajustes', null, 'porEnviar'], ...['control', 'vig', 'obs', 'obsVistas', 'trab', 'ultimaSalida'].map(k => ['ajustes', null, k])]); aj.control = aj.vig = aj.obs = aj.obsVistas = aj.trab = aj.ultimaSalida = undefined; aj.sincronizado = 0; aj.sigo = aj.nube = aj.listas = aj.leidas = aj.porEnviar = undefined; q = ''; cerrarHoja(); pintar();
 }
 function hojaSalir() { const p = puedeEditar() ? porPublicar().n : 0; abrirHoja(el('h2', {}, 'Cerrar sesión'), el('p', {}, 'Se borran de este teléfono los documentos descargados. Para verlos de nuevo tendrás que entrar con internet.'), p > 0 && el('p.mal', {}, `Tienes ${p} cambio${p > 1 ? 's' : ''} sin publicar.`), sinEnviar() > 0 && el('p.mal', {}, 'Tienes documentos de terreno sin enviar. Envíalos antes de cerrar sesión.'), el('div.pila', {}, el('button.btn.mal', {onclick: salir}, 'Cerrar sesión'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); }
 function hojaMiClave(primera) {
@@ -1133,14 +1133,15 @@ function hojaMiClave(primera) {
     el('label.c', {}, 'Contraseña nueva', x), el('label.c', {}, 'Repítela', y), m, el('div.pila', {}, b, el('button.btn', {type: 'button', onclick: () => { cerrarHoja(); if (primera) { ses.luego = true; primerosPasos(); } }}, primera ? 'Más tarde' : 'Cancelar'))));
 }
 const seccionCuenta = () => [el('h2', {}, 'Tu cuenta'), el('p', {}, ses.perfil.nombre || ses.correo, el('span.sec', {style: {display: 'block'}}, [esAdmin() && 'Administra personas', puedeEditar() && 'Sube documentos', esApr() && 'Aprueba', esJef() && 'Ve Jefatura'].filter(Boolean).join(', ') || 'Lectura')), lineaSinc(),
-  el('div.pila', {}, el('button.btn.pri', {onclick: () => sincronizar(true)}, 'Actualizar ahora'), aj.nube && el('button.btn', {onclick: hojaElegir}, 'Elegir áreas en este teléfono'), esAdmin() && el('a.btn', {href: '#personas'}, 'Personas y permisos'), (controla() || supervisa()) ? el('a.btn', {href: '#control'}, 'Control documental') : [el('a.btn', {href: '#vigencias'}, 'Mis vigencias'), el('a.btn', {href: '#observaciones'}, 'Mis observaciones')], el('button.btn', {onclick: () => hojaMiClave()}, 'Cambiar contraseña'), el('button.btn.mal', {onclick: hojaSalir}, 'Cerrar sesión'))];
+  el('div.pila', {}, el('button.btn.pri', {onclick: () => sincronizar(true)}, 'Actualizar ahora'), aj.nube && el('button.btn', {onclick: hojaElegir}, 'Elegir áreas en este teléfono'), esAdmin() && el('a.btn', {href: '#personas'}, 'Personas y permisos'), veTodos() && el('a.btn', {href: '#trabajadores'}, 'Trabajadores'), (controla() || supervisa()) ? el('a.btn', {href: '#control'}, 'Control documental') : [el('a.btn', {href: '#vigencias'}, 'Mis vigencias'), el('a.btn', {href: '#observaciones'}, 'Mis observaciones')], el('button.btn', {onclick: () => hojaMiClave()}, 'Cambiar contraseña'), el('button.btn.mal', {onclick: hojaSalir}, 'Cerrar sesión'))];
 async function vPersonas() {
   if (!esAdmin()) return ir('', true);
-  const cuerpo = el('div', {}, el('p.sec', {}, 'Cargando…')); vista.append(cabecera('Personas'), el('p.sec', {}, 'Las cuentas se crean en Supabase. Aquí decides quién entra y qué puede hacer.'), cuerpo);
+  const cuerpo = el('div', {}, el('p.sec', {}, 'Cargando…')); vista.append(cabecera('Personas'), el('p.sec', {}, 'Las cuentas se crean en Supabase. Aquí decides quién entra, a qué área pertenece y qué puede hacer.'), cuerpo);
   let l; try { l = await todasLasFilas('perfiles', 'activo,correo'); } catch { cuerpo.replaceChildren(el('p.mal', {}, 'No se pudo cargar la lista. Revisa tu internet y vuelve a abrirla.')); return; }
   const permiso = (p, k, n) => { const b = el('button.chip', {'aria-pressed': String(p[k]), disabled: p.id === ses.id && !['jefatura', 'editor', 'aprobador'].includes(k), onclick: async () => { b.disabled = true; try { const [r] = await pedir('/rest/v1/perfiles?id=eq.' + p.id, {metodo: 'PATCH', json: {[k]: !p[k]}, cab: {Prefer: 'return=representation'}}); if (!r) throw new Error('sin permiso'); p[k] = r[k]; if (k === 'activo') return pinta(); b.setAttribute('aria-pressed', String(p[k])); } catch (e) { console.warn(e); avisar('No se guardó el cambio. Revisa tu internet.'); } b.disabled = false; }}, n); return b; };
   const persona = p => { const n = el('input.campo', {value: p.nombre, placeholder: 'Nombre', 'aria-label': 'Nombre de ' + p.correo, onchange: async () => { try { await pedir('/rest/v1/perfiles?id=eq.' + p.id, {metodo: 'PATCH', json: {nombre: n.value.trim()}, cab: {Prefer: 'return=representation'}}); p.nombre = n.value.trim(); } catch { avisar('No se guardó el nombre'); } }});
-    return el('div.persona', {}, n, el('p.sec.chico', {}, p.correo), el('div.fila', {}, permiso(p, 'activo', p.activo ? 'Activo' : 'Activar'), p.activo && [permiso(p, 'editor', 'Sube documentos'), 'aprobador' in p && permiso(p, 'aprobador', 'Aprueba'), permiso(p, 'jefatura', 'Jefatura'), permiso(p, 'admin', 'Administra')])); };
+    const ar = 'area' in p && el('select.campo', {'aria-label': 'Área de ' + p.correo, onchange: async () => { const antes = p.area || ''; try { const [r] = await pedir('/rest/v1/perfiles?id=eq.' + p.id, {metodo: 'PATCH', json: {area: ar.value || null}, cab: {Prefer: 'return=representation'}}); if (!r) throw new Error('sin permiso'); p.area = r.area; avisar('Área guardada'); } catch (e) { console.warn(e); ar.value = antes; avisar('No se guardó el área. Revisa tu internet.'); } }}, el('option', {value: ''}, 'Sin área asignada'), areas.map(a => el('option', {value: a.id, selected: a.id === p.area}, a.nombre)));
+    return el('div.persona', {}, n, el('p.sec.chico', {}, p.correo), p.activo && ar, el('div.fila', {}, permiso(p, 'activo', p.activo ? 'Activo' : 'Activar'), p.activo && [permiso(p, 'editor', 'Sube documentos'), 'aprobador' in p && permiso(p, 'aprobador', 'Aprueba'), permiso(p, 'jefatura', 'Jefatura'), permiso(p, 'admin', 'Administra')])); };
   const pinta = () => { const e = l.filter(p => !p.activo), a = l.filter(p => p.activo).sort((x, y) => (x.nombre || x.correo).localeCompare(y.nombre || y.correo, 'es')); cuerpo.replaceChildren(...[e.length > 0 && [el('h2', {}, `Sin acceso (${e.length})`), e.map(persona)], el('h2', {}, `Con acceso (${a.length})`), a.map(persona)].flat(9).filter(Boolean)); };
   pinta();
 }
@@ -1213,7 +1214,7 @@ const guardarSalida = s => escribir([['salidas', s]]);
 const conPaginas = s => s.docs.filter(d => d.pags.length);
 const sinEnviar = () => CON ? salidas.reduce((n, s) => n + conPaginas(s).filter(d => !d.subido).length, 0) : 0;
 const faltan = s => s.docs.filter(d => d.obligatorio && !d.pags.length && !d.subido);
-const pieDe = (s, d) => [d.formato, fecha(s.fecha), s.turno && 'Turno ' + s.turno, area(s.area)?.nombre || s.areaNombre, s.lugar, s.personas].filter(Boolean).join('  |  ').slice(0, 170);
+const pieDe = (s, d) => [d.formato, fecha(s.fecha), s.turno && 'Turno ' + s.turno, area(s.area)?.nombre || s.areaNombre, s.lugar, s.gente?.length > 4 ? s.gente.slice(0, 4).map(g => g.nombre).join(', ') + ` y ${s.gente.length - 4 + (s.otros ? 1 : 0)} más` : s.personas].filter(Boolean).join('  |  ').slice(0, 170);
 const tituloDe = (s, d) => `${d.formato} ${fecha(s.fecha)}${s.lugar ? ' ' + s.lugar : ''}`;
 async function pdfDe(s, d) { const {hacerPdf} = await import('./escaner.js'), pags = []; for (const p of d.pags) { const b = await leer('fotos', p.id); if (!b) throw new Error('Falta una página'); pags.push({blob: b, w: p.w, h: p.h}); } return hacerPdf(pags, pieDe(s, d), tituloDe(s, d)); }
 function abrirSuelto(blob, t) { suelto = {id: 'r-' + uid(), suelto: true, titulo: t, tipo: 'pdf', archivo: t + '.pdf', tam: blob.size, blob, paginas: 0}; ir('d/' + suelto.id); }
@@ -1234,13 +1235,13 @@ function vTerreno() {
   if (ruta()[1] === 'nueva') { history.replaceState(history.state, '', '#terreno'); setTimeout(() => !hoja.open && hojaSalida(), 350); }
 }
 function hojaSalida(s) {
-  const nueva = !s?.id, u = aj.ultimaSalida || {}, v = nueva ? {fecha: hoy(), turno: new Date().getHours() >= 19 || new Date().getHours() < 6 ? 'noche' : 'día', area: u.area || '', lugar: '', personas: u.personas || ''} : s, m = el('p.mal', {role: 'alert'});
-  const f = el('input', {type: 'date', value: v.fecha, max: hoy()}), t = el('select', {}, ['día', 'noche'].map(x => el('option', {value: x, selected: x === v.turno}, x === 'día' ? 'Día' : 'Noche'))), a = el('select', {}, opArea(v.area)), lu = el('input', {type: 'text', value: v.lugar, placeholder: 'Nivel 240, XC-12', autocomplete: 'off'}), p = el('textarea', {rows: 2, placeholder: 'Quienes bajan'}); p.value = v.personas;
-  abrirHoja(el('h2', {}, nueva ? 'Salida a terreno' : 'Editar salida'), el('div.dos', {}, el('label.c', {}, 'Fecha', f), el('label.c', {}, 'Turno', t)), el('label.c', {}, 'Área', a), el('label.c', {}, 'Labor o sector', lu), el('label.c', {}, 'Equipo', p), m,
+  const nueva = !s?.id, u = aj.ultimaSalida || {}, v = nueva ? {fecha: hoy(), turno: new Date().getHours() >= 19 || new Date().getHours() < 6 ? 'noche' : 'día', area: u.area || '', lugar: '', personas: ''} : s, m = el('p.mal', {role: 'alert'});
+  const f = el('input', {type: 'date', value: v.fecha, max: hoy()}), t = el('select', {}, ['día', 'noche'].map(x => el('option', {value: x, selected: x === v.turno}, x === 'día' ? 'Día' : 'Noche'))), a = el('select', {onchange: () => eq.pinta()}, opArea(v.area || miArea())), lu = el('input', {type: 'text', value: v.lugar, placeholder: 'Nivel 240, XC-12', autocomplete: 'off'}), eq = elegirGente(v, () => a.value);
+  abrirHoja(el('h2', {}, nueva ? 'Salida a terreno' : 'Editar salida'), el('div.dos', {}, el('label.c', {}, 'Fecha', f), el('label.c', {}, 'Turno', t)), el('label.c', {}, 'Área', a), el('label.c', {}, 'Labor o sector', lu), eq.nodo, m,
     el('div.pila', {}, el('button.btn.pri', {onclick: async () => {
-      if (!a.value) { m.textContent = 'Elige el área.'; return; } if (!f.value) { m.textContent = 'Pon la fecha.'; return; }
-      const x = nueva ? {id: uid(), por: ses?.id, creado: Date.now(), docs: cfg('formatos').map(k => ({id: uid(), formato: k.nombre, obligatorio: !!k.obligatorio, pags: []}))} : s; Object.assign(x, {fecha: f.value, turno: t.value, area: a.value, areaNombre: area(a.value)?.nombre, lugar: lu.value.trim(), personas: p.value.trim()});
-      if (nueva) salidas.push(x); await guardarSalida(x); await ajustar('ultimaSalida', {area: x.area, personas: x.personas}); navigator.storage?.persist?.(); cerrarHoja(); nueva ? ir('salida/' + x.id) : quieto(); }}, nueva ? 'Empezar' : 'Guardar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+      if (!a.value) { m.textContent = 'Elige el área.'; return; } if (!f.value) { m.textContent = 'Pon la fecha.'; return; } const quienes = eq.valor(); if (!quienes.personas) { m.textContent = 'Marca quiénes bajan.'; return; }
+      const x = nueva ? {id: uid(), por: ses?.id, creado: Date.now(), docs: cfg('formatos').map(k => ({id: uid(), formato: k.nombre, obligatorio: !!k.obligatorio, pags: []}))} : s; Object.assign(x, {fecha: f.value, turno: t.value, area: a.value, areaNombre: area(a.value)?.nombre, lugar: lu.value.trim(), ...quienes});
+      if (nueva) salidas.push(x); await guardarSalida(x); await ajustar('ultimaSalida', {area: x.area, gente: x.gente}); navigator.storage?.persist?.(); cerrarHoja(); nueva ? ir('salida/' + x.id) : quieto(); }}, nueva ? 'Empezar' : 'Guardar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
 function vSalida(id) {
   const s = salidas.find(x => x.id === id); if (!s) return ir('terreno', true);
@@ -1287,22 +1288,24 @@ async function enviar(s) {
   abrirHoja(el('h2', {}, f.length > 1 ? 'Faltan documentos' : 'Falta un documento'), el('p', {}, f.map(d => d.formato).join(', ')), el('div.pila', {}, el('button.btn.pri', {onclick: cerrarHoja}, 'Volver a completarlos'), el('button.btn', {onclick: va}, 'Enviar lo que hay')));
 }
 async function enviarYa() {
-  try { const n = await enviarSalidas(); if (n && ruta()[0] === 'salida') quieto(); avisar(n ? `Enviado${n > 1 ? 's' : ''}: ${n_docs(n)}` : sinEnviar() ? 'No se pudo enviar. Queda pendiente en el teléfono.' : 'Ya estaba todo enviado'); }
+  try { let n = 0; for (let i = 0; i < 2 && (!i || sinEnviar()); i++) n += await enviarSalidas(); // el envío en curso pudo empezar antes de esta salida
+    if (n && ruta()[0] === 'salida') quieto(); avisar(n ? `Enviado${n > 1 ? 's' : ''}: ${n_docs(n)}` : sinEnviar() ? 'No se pudo enviar. Queda pendiente en el teléfono.' : 'Ya estaba todo enviado'); }
   catch (e) { console.warn(e); if (faltaTabla(e)) sinTablas = true; avisar(faltaTabla(e) ? 'Falta actualizar la base de datos en Supabase. Las fotos siguen guardadas aquí.' : 'No se pudo enviar. Queda pendiente y se reintenta solo.', null, null, 6000); }
 }
-let enviando = false;
-async function enviarSalidas() {
-  if (enviando || !CON || !ses?.perfil?.activo) return 0; enviando = true; let n = 0;
-  try {
+let enviando = null;
+const enviarSalidas = () => enviando ||= enviarPendientes().finally(() => { enviando = null; }); // si ya se está enviando, se espera ese mismo envío
+async function enviarPendientes() {
+  if (!CON || !ses?.perfil?.activo) return 0; let n = 0;
+  {
     for (const s of salidas.filter(s => s.enviar)) for (const d of conPaginas(s).filter(d => !d.subido)) {
       const b = await pdfDe(s, d), r = `${s.area}/${ses.id}/${s.id}/${d.id}.pdf`;
       try { await pedir('/storage/v1/object/registros/' + enSerie(r), {metodo: 'POST', cuerpo: b, cab: {'Content-Type': 'application/pdf'}}); } catch (e) { if (!(e.estado === 409 || /exists|duplicate/i.test(e.message))) throw e; }
-      await pedir('/rest/v1/registros', {metodo: 'POST', cab: {Prefer: 'resolution=ignore-duplicates,return=minimal'}, json: {id: d.id, salida: s.id, fecha: s.fecha, turno: s.turno, area: s.area, lugar: s.lugar, personas: s.personas, formato: d.formato, paginas: d.pags.length, tam: b.size, archivo: r, por: ses.id, nombre: ses.perfil.nombre || ses.correo}});
+      await pedir('/rest/v1/registros', {metodo: 'POST', cab: {Prefer: 'resolution=ignore-duplicates,return=minimal'}, json: {id: d.id, salida: s.id, fecha: s.fecha, turno: s.turno, area: s.area, lugar: s.lugar, personas: s.personas, formato: d.formato, paginas: d.pags.length, tam: b.size, archivo: r, por: ses.id, nombre: ses.perfil.nombre || ses.correo, ...(!sin17 && s.gente?.length && {gente: s.gente.map(g => g.id)})}});
       d.subido = r; d.n = d.pags.length; await guardarSalida(s); n++;
     }
     const viejo = Date.now() - 45 * 864e5; // lo enviado hace más de 45 días deja de ocupar espacio; se abre desde la nube
     for (const s of salidas) if (s.creado < viejo) for (const d of s.docs) if (d.subido && d.pags.length) { const p = d.pags; d.pags = []; await escribir([['salidas', s], ...p.map(x => ['fotos', null, x.id])]); }
-  } finally { enviando = false; }
+  }
   return n;
 }
 
@@ -1355,7 +1358,7 @@ async function leerControl() { try { const c = await pedir('/rest/v1/rpc/estado_
 
 async function sincronizarControl() {
   try {
-    let cambio = await leerControl(); if (sin16) return;
+    await traerTrabajadores(); let cambio = await leerControl(); if (sin16) return;
     for (const o of [...(aj.obsEnviar || [])]) {
       const {fotoId, ...f} = o; if (fotoId) { const b = await leer('fotos', fotoId); if (b) { f.foto = `${o.area}/${ses.id}/obs/${o.id}.jpg`; await pedir('/storage/v1/object/registros/' + enSerie(f.foto), {metodo: 'POST', cuerpo: b, cab: {'Content-Type': 'image/jpeg'}}).catch(e => { if (!(e.estado === 409 || /exists|duplicate/i.test(e.message))) throw e; }); } }
       await pedir('/rest/v1/observaciones', {metodo: 'POST', json: {...f, por: ses.id}, cab: {Prefer: 'resolution=ignore-duplicates,return=minimal'}}); await ajustar('obsEnviar', aj.obsEnviar.filter(x => x !== o)); if (fotoId) await escribir([['fotos', null, fotoId]]);
@@ -1380,7 +1383,7 @@ function vControl() {
   const f = (h, i, t, s, n) => el('li', {}, el('a.modulo', {href: h}, el('span.mi', {}, ico(i)), el('span', {}, el('b', {}, t), el('span.sec', {}, s)), n > 0 && el('span.cuenta', {}, String(n)), ico('sigue')));
   vista.append(el('div.banda', {}, cabecera('Control documental')), sin16 && el('p.mal', {}, 'Falta ejecutar supabase_v1.6.sql en Supabase para usar estos controles.'),
     el('ul.modulos', {}, controla() && f('#aprobar', 'listo', 'Aprobaciones', c.aprobacion ? 'Documentos de Worldfine en revisión' : 'Se activan al nombrar a alguien que aprueba', c.porAprobar), f('#maestro', 't_informes', 'Listado maestro', 'Vigentes, por vencer y vencidos'), controla() && f('#observaciones', 't_emergencia', 'Observaciones', 'Problemas reportados desde terreno', c.observaciones), f('#vigencias', 't_seguridad', 'Vigencias', 'Licencias, cursos, exámenes e instrumentos', v),
-      supervisa() && f('#registros', 'camara', 'Cumplimiento de terreno', 'Salidas completas y lo que más falta'), (esAdmin() || puedeEditar()) && f('#auditoria', 't_manuales', 'Carpeta para auditoría', 'Todo un período en un ZIP con índice'), controla() && f('#bitacora', 't_procedimientos', 'Bitácora', 'Quién hizo qué y cuándo')));
+      veTodos() && f('#trabajadores', 't_checklist', 'Trabajadores', 'Lista por área para marcar quiénes bajan'), supervisa() && f('#registros', 'camara', 'Cumplimiento de terreno', 'Salidas completas y lo que más falta'), (esAdmin() || puedeEditar()) && f('#auditoria', 't_manuales', 'Carpeta para auditoría', 'Todo un período en un ZIP con índice'), controla() && f('#bitacora', 't_procedimientos', 'Bitácora', 'Quién hizo qué y cuándo')));
 }
 
 /* aprobaciones */
@@ -1455,9 +1458,9 @@ function vVigencias() {
 const COLS_V = [['Nombre', 30], ['Qué', 24], ['Detalle', 26], ['Vence', 13], ['Estado', 13]], celV = v => [v.nombre, v.tipo, v.detalle, {f: v.vence}, estadoDe(v.vence)];
 async function hojaVigencia(v) {
   let gente = []; const per = (v?.clase || claseV) === 'persona'; if (per) try { gente = (await todasLasFilas('perfiles', 'nombre,correo')).filter(p => p.activo); } catch (e) { return avisar(porQue(e)); }
-  const p = el('select', {}, el('option', {value: ''}, 'Otra persona, sin cuenta'), gente.map(g => el('option', {value: g.id, selected: g.id === v?.persona}, g.nombre || g.correo))), n = el('input', {type: 'text', value: v?.nombre || '', autocomplete: 'off'}), t = el('input', {type: 'text', value: v?.tipo || '', list: 'tv', autocomplete: 'off'}), de = el('input', {type: 'text', value: v?.detalle || '', autocomplete: 'off', placeholder: per ? 'Clase, institución' : 'Marca, número de serie'}), f = el('input', {type: 'date', value: v?.vence || ''}), m = el('p.mal', {role: 'alert'}), ln = el('label.c', {}, per ? 'Nombre' : 'Instrumento', n), ver = () => ln.hidden = per && !!p.value; p.onchange = ver; ver();
+  const p = el('select', {}, el('option', {value: ''}, 'Otra persona, sin cuenta'), gente.map(g => el('option', {value: g.id, selected: g.id === v?.persona}, g.nombre || g.correo))), n = el('input', {type: 'text', value: v?.nombre || '', autocomplete: 'off', list: per ? 'tn' : null}), t = el('input', {type: 'text', value: v?.tipo || '', list: 'tv', autocomplete: 'off'}), de = el('input', {type: 'text', value: v?.detalle || '', autocomplete: 'off', placeholder: per ? 'Clase, institución' : 'Marca, número de serie'}), f = el('input', {type: 'date', value: v?.vence || ''}), m = el('p.mal', {role: 'alert'}), ln = el('label.c', {}, per ? 'Nombre' : 'Instrumento', n), ver = () => ln.hidden = per && !!p.value; p.onchange = ver; ver();
   const listoV = async t => { cerrarHoja(); await sincronizarControl(); pintar(); avisar(t); };
-  abrirHoja(el('h2', {}, per ? 'Vigencia de una persona' : 'Vigencia de un instrumento'), per && el('label.c', {}, 'Persona', p), ln, el('label.c', {}, 'Qué vence', t), el('datalist', {id: 'tv'}, TIPOS_V[per ? 'persona' : 'instrumento'].map(x => el('option', {value: x}))), el('div.dos', {}, el('label.c', {}, 'Detalle', de), el('label.c', {}, 'Vence el', f)), per && el('p.sec.chico', {style: {'margin-top': '10px'}}, 'En exámenes anota solo la fecha. No escribas resultados, diagnósticos ni restricciones.'), m,
+  abrirHoja(el('h2', {}, per ? 'Vigencia de una persona' : 'Vigencia de un instrumento'), per && el('label.c', {}, 'Persona', p), ln, el('label.c', {}, 'Qué vence', t), per && el('datalist', {id: 'tn'}, trabajadores().filter(x => x.activo).map(x => el('option', {value: x.nombre}))), el('datalist', {id: 'tv'}, TIPOS_V[per ? 'persona' : 'instrumento'].map(x => el('option', {value: x}))), el('div.dos', {}, el('label.c', {}, 'Detalle', de), el('label.c', {}, 'Vence el', f)), per && el('p.sec.chico', {style: {'margin-top': '10px'}}, 'En exámenes anota solo la fecha. No escribas resultados, diagnósticos ni restricciones.'), m,
     el('div.pila', {}, el('button.btn.pri', {onclick: async () => { const nom = per && p.value ? p.selectedOptions[0].textContent : n.value.trim(); if (!nom || !t.value.trim()) { m.textContent = 'Completa el nombre y qué vence.'; return; } try { await nube16('/rest/v1/vigencias?on_conflict=id', {metodo: 'POST', cab: {Prefer: 'resolution=merge-duplicates,return=minimal'}, json: {id: v?.id || uid(), clase: per ? 'persona' : 'instrumento', persona: per && p.value ? p.value : null, nombre: nom, tipo: t.value.trim(), detalle: de.value.trim(), vence: f.value || null}}); await listoV('Vigencia guardada'); } catch (e) { m.textContent = porQue(e); } }}, 'Guardar'), v && el('button.btn.mal', {onclick: async () => { try { await nube16('/rest/v1/vigencias?id=eq.' + v.id, {metodo: 'DELETE'}); await listoV('Vigencia eliminada'); } catch (e) { m.textContent = porQue(e); } }}, 'Eliminar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
 
@@ -1501,6 +1504,61 @@ async function armarAuditoria(d1, d2, ar, que) {
   } catch (e) { console.warn(e); delete hoja.dataset.fija; cerrarHoja(); avisar(porQue(e), null, null, 6000); } finally { bloqueo?.release?.().catch(() => {}); }
 }
 
+/* ---------- trabajadores por área ---------- */
+let sin17 = false;
+const veTodos = () => esAdmin() || esJef(), miArea = () => ses?.perfil?.area || '', trabajadores = () => CON ? aj.trab || [] : [];
+const rutLimpio = s => String(s ?? '').toUpperCase().replace(/[^0-9K]/g, '').replace(/^0+/, '');
+function rutValido(s) { // devuelve 12345678-5, '' si viene vacío o null si no es válido
+  const r = rutLimpio(s); if (!r) return ''; if (!/^\d{6,8}[0-9K]$/.test(r)) return null;
+  let t = 0, m = 2; for (let i = r.length - 2; i >= 0; i--) { t += +r[i] * m; m = m === 7 ? 2 : m + 1; } const d = 11 - t % 11, dv = d === 11 ? '0' : d === 10 ? 'K' : String(d); return dv === r.at(-1) ? r.slice(0, -1) + '-' + dv : null;
+}
+const rutBonito = r => r ? r.replace(/^(\d+)(-.)$/, (_, n, d) => n.replace(/\B(?=(\d{3})+$)/g, '.') + d) : '';
+const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
+async function traerTrabajadores() { try { const l = await pedir('/rest/v1/rpc/mis_trabajadores', {metodo: 'POST', json: {}}); sin17 = false; if (JSON.stringify(l) !== JSON.stringify(aj.trab)) { await ajustar('trab', l); if (ruta()[0] === 'trabajadores' && !hoja.open) quieto(); } } catch (e) { if (faltaTabla(e)) sin17 = true; else throw e; } }
+
+function elegirGente(v, dameArea) { // selector de quiénes bajan: cada área ve a su gente; jefatura y administración, a todos
+  const marcados = new Map((v.gente || []).map(g => [g.id, g.nombre])), caja = el('div.gente', {role: 'group', 'aria-label': 'Quiénes bajan'}), cuenta = el('span.sec', {}), otros = el('input', {type: 'text', value: v.otros ?? (v.gente ? '' : v.personas || ''), placeholder: 'Visitas o personas de otra empresa', autocomplete: 'off'}), b = el('input.campo', {type: 'search', placeholder: 'Buscar por nombre', 'aria-label': 'Buscar trabajador', oninput: () => pinta()});
+  const pinta = () => {
+    const act = trabajadores().filter(t => t.activo || marcados.has(t.id)), q1 = norm(b.value.trim()), l = act.filter(t => !q1 || norm(t.nombre).includes(q1)), gs = veTodos() ? [...new Set(l.map(t => t.area))].sort((x, y) => (y === dameArea()) - (x === dameArea()) || (area(x)?.orden ?? 99) - (area(y)?.orden ?? 99)) : [null];
+    b.hidden = act.length < 9; cuenta.textContent = marcados.size ? ` ${marcados.size} marcado${marcados.size > 1 ? 's' : ''}` : '';
+    caja.replaceChildren(...gs.flatMap(g => { const x = l.filter(t => !g || t.area === g).sort(porNombre); return [g && el('p.grupo', {}, area(g)?.nombre || g), ...x.map(t => el('label', {}, el('input', {type: 'checkbox', checked: marcados.has(t.id), onchange: e => { e.target.checked ? marcados.set(t.id, t.nombre) : marcados.delete(t.id); cuenta.textContent = marcados.size ? ` ${marcados.size} marcado${marcados.size > 1 ? 's' : ''}` : ''; }}), el('span', {}, t.nombre, t.cargo && el('span.sec', {}, t.cargo))))]; }).filter(Boolean), l.length ? '' : el('p.sec', {}, q1 ? 'Nadie con ese nombre.' : CON && !veTodos() && !miArea() ? 'Tu cuenta no tiene un área asignada. Pídela a administración; mientras tanto, escribe los nombres abajo.' : 'Aún no hay trabajadores en la lista. Escribe los nombres abajo.'));
+  };
+  const u = (aj.ultimaSalida?.gente || []).filter(g => trabajadores().some(t => t.id === g.id && t.activo)), rep = !v.id && u.length > 0 && el('button.btn.todo.mismo', {type: 'button', onclick: () => { marcados.clear(); u.forEach(g => marcados.set(g.id, g.nombre)); pinta(); }}, `Mismo equipo de la última vez (${u.length})`);
+  pinta(); return {pinta, nodo: el('div', {}, el('p.rotulo', {}, 'Quiénes bajan', cuenta), rep, b, caja, el('label.c', {}, trabajadores().length ? 'Otras personas (opcional)' : 'Nombres', otros)), valor: () => { const gente = [...marcados].map(([id, nombre]) => ({id, nombre})).sort(porNombre), o = otros.value.trim(); return {gente, otros: o, personas: [...gente.map(g => g.nombre), o].filter(Boolean).join(', ')}; }};
+}
+
+function vTrabajadores() {
+  if (!CON || !veTodos()) return ir('', true); const l = trabajadores(), ed = esAdmin(), c = el('div', {}), b = el('input.campo', {type: 'search', placeholder: 'Nombre o RUT', 'aria-label': 'Buscar trabajador', oninput: () => pinta()}); let baja = false;
+  const pinta = () => { const t = norm(b.value.trim()), r = rutLimpio(b.value), x = l.filter(w => w.activo !== baja && (!t || norm(w.nombre).includes(t) || (/\d{3}/.test(r) && rutLimpio(w.rut).includes(r)))), gs = [...new Set(x.map(w => w.area))].sort((p, q) => (area(p)?.orden ?? 99) - (area(q)?.orden ?? 99)), n = l.filter(w => !w.activo).length;
+    c.replaceChildren(...gs.flatMap(g => { const y = x.filter(w => w.area === g).sort(porNombre); return [el('h2', {}, `${area(g)?.nombre || g} (${y.length})`), el('ul.contactos', {}, y.map(w => el('li', {}, el(ed ? 'button.t' : 'div.t', {onclick: ed ? () => hojaTrabajador(w) : null}, el('b', {}, w.nombre), el('span.sec', {}, [rutBonito(w.rut) || 'Sin RUT', w.cargo].filter(Boolean).join(', '))))))]; }), x.length ? '' : el('p.sec', {style: {'margin-top': '14px'}}, l.length ? 'Nadie con ese criterio.' : 'La lista está vacía. Cárgala desde Excel o agrega uno por uno.'), n > 0 || baja ? el('button.btn.todo', {style: {'margin-top': '16px'}, onclick: () => { baja = !baja; pinta(); }}, baja ? 'Ver activos' : `Ver dados de baja (${n})`) : ''); };
+  pinta(); vista.append(el('div.banda', {}, cabecera('Trabajadores')), sin17 && el('p.mal', {}, 'Falta ejecutar supabase_v1.7.sql en Supabase.'), el('p.sec', {}, 'Cada área ve solo los nombres de su gente. El RUT lo ven jefatura y administración.'), ed && !sin17 && el('div.pila', {style: {margin: '0 0 16px'}}, el('button.btn.pri', {onclick: () => hojaTrabajador(null)}, 'Agregar trabajador'), el('button.btn', {onclick: hojaImportar}, 'Cargar desde Excel')), l.length > 8 && b, c);
+}
+const subirTrab = f => pedir('/rest/v1/trabajadores?on_conflict=id', {metodo: 'POST', cab: {Prefer: 'resolution=merge-duplicates,return=minimal'}, json: f});
+function hojaTrabajador(w) {
+  const n = el('input', {type: 'text', value: w?.nombre || '', autocomplete: 'off'}), r = el('input', {type: 'text', value: rutBonito(w?.rut), autocomplete: 'off', placeholder: '12.345.678-5', autocapitalize: 'characters'}), a = el('select', {}, opArea(w?.area || '')), c = el('input', {type: 'text', value: w?.cargo || '', autocomplete: 'off'}), m = el('p.mal', {role: 'alert'});
+  const guarda = async (f, t) => { try { await subirTrab(f); cerrarHoja(); await traerTrabajadores(); if (ruta()[0] === 'trabajadores') quieto(); avisar(t); } catch (e) { m.textContent = e.estado === 409 || /rut_key|duplicate/i.test(e.message) ? 'Ya existe un trabajador con ese RUT.' : porQue(e); } }, fila = x => ({id: w?.id || uid(), nombre: n.value.trim().replace(/\s+/g, ' '), rut: rutValido(r.value) || null, area: a.value, cargo: c.value.trim(), activo: w?.activo ?? true, ...x});
+  const revisa = () => { const t = n.value.trim().length < 3 ? 'Escribe el nombre.' : rutValido(r.value) === null ? 'El RUT no es válido: revisa el número y el dígito verificador.' : !a.value ? 'Elige el área.' : ''; m.textContent = t; return !t; };
+  abrirHoja(el('h2', {}, w ? 'Editar trabajador' : 'Trabajador nuevo'), el('label.c', {}, 'Nombre completo', n), el('div.dos', {}, el('label.c', {}, 'RUT', r), el('label.c', {}, 'Cargo (opcional)', c)), el('label.c', {}, 'Área', a), m, el('div.pila', {}, el('button.btn.pri', {onclick: () => revisa() && guarda(fila(), 'Trabajador guardado')}, 'Guardar'), w && el('button.btn' + (w.activo ? '.mal' : ''), {onclick: () => revisa() && guarda(fila({activo: !w.activo}), w.activo ? 'Dado de baja: ya no aparece para marcar' : 'Reactivado')}, w.activo ? 'Dar de baja' : 'Reactivar'), w && !w.activo && el('button.btn.mal', {onclick: async () => { try { await pedir('/rest/v1/trabajadores?id=eq.' + w.id, {metodo: 'DELETE'}); cerrarHoja(); await traerTrabajadores(); quieto(); avisar('Datos eliminados. Los registros ya enviados conservan el nombre.'); } catch (e) { m.textContent = porQue(e); } }}, 'Eliminar sus datos'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+function leerCsv(t) { const s = [';', '\t', ','].map(c => [c, (t.split('\n')[0].match(new RegExp(c === '\t' ? '\t' : '\\' + c, 'g')) || []).length]).sort((a, b) => b[1] - a[1])[0][0], out = [[]]; let c = '', q1 = false; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q1) { if (x === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q1 = false; } else c += x; } else if (x === '"') q1 = true; else if (x === s) { out.at(-1).push(c); c = ''; } else if (x === '\n') { out.at(-1).push(c.replace(/\r$/, '')); c = ''; out.push([]); } else c += x; } out.at(-1).push(c); return out; }
+function hojaImportar() {
+  const i = el('input', {type: 'file', accept: '.xlsx,.csv,.txt', hidden: true, onchange: () => i.files[0] && importarTrab(i.files[0])});
+  abrirHoja(el('h2', {}, 'Cargar desde Excel'), el('p', {}, 'La primera fila debe tener los títulos: Nombre, RUT y Área. También puede llevar Apellidos y Cargo.'), el('p.sec', {}, 'Si un RUT ya está en la lista, se actualizan sus datos. No se elimina a nadie.'), i, el('div.pila', {}, el('button.btn.pri', {onclick: () => i.click()}, 'Elegir archivo'), el('button.btn', {onclick: () => bajarXlsx([{nombre: 'Trabajadores', cols: [['Nombre', 36], ['RUT', 16], ['Área', 28], ['Cargo', 26]], filas: []}, {nombre: 'Áreas válidas', cols: [['Área', 34]], filas: areas.map(a => [a.nombre])}], 'Planilla de trabajadores')}, 'Descargar planilla vacía'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+async function importarTrab(f) {
+  let m; try { if (/\.xlsx$/i.test(f.name)) { const h = (await leerXlsx(f))[0]; m = Array.from({length: h.filas}, (_, r) => Array.from({length: h.cols}, (_, c) => String(h.celdas.get(r + ',' + c)?.v ?? ''))); } else m = leerCsv((await leerTexto(f)).replace(/^\ufeff/, '')); } catch (e) { console.warn(e); return avisar('No se pudo leer ese archivo. Guárdalo como .xlsx o .csv.'); }
+  const T = {nombre: /^(nombres?|nombre completo|trabajador)$/, ap: /^(apellidos?|apellido paterno)$/, ap2: /^apellido materno$/, rut: /^(rut|run|r u t|rut trabajador)$/, dv: /^(dv|digito verificador)$/, area: /^(area|departamento|seccion)$/, cargo: /^(cargo|funcion|puesto)$/}, ls = s => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const h = m.slice(0, 15).findIndex(r => r.some(c => T.nombre.test(ls(c)))); if (h < 0) { return abrirHoja(el('h2', {}, 'No encontré los títulos'), el('p', {}, 'Revisa que haya una fila con Nombre, RUT y Área, y que sea la primera hoja del archivo.'), el('div.pila', {}, el('button.btn.pri', {onclick: hojaImportar}, 'Volver'))); }
+  const k = {}; m[h].forEach((c, i) => { for (const t in T) if (k[t] === undefined && T[t].test(ls(c))) k[t] = i; }); const g = (r, t) => k[t] === undefined ? '' : (r[k[t]] || '').trim(), actuales = new Map(trabajadores().filter(t => t.rut).map(t => [t.rut, t])), porNom = new Map(trabajadores().map(t => [norm(t.nombre), t])), visto = new Set(), mal = [], filas = [];
+  m.slice(h + 1).forEach((r, i) => { const nom = [g(r, 'nombre'), g(r, 'ap'), g(r, 'ap2')].filter(Boolean).join(' ').replace(/\s+/g, ' '), crudo = g(r, 'rut') + (k.dv !== undefined ? g(r, 'dv') : ''); if (!nom && !crudo) return; const n = h + i + 2; if (nom.length < 3) return mal.push(`Fila ${n}: falta el nombre`); const rut = rutValido(crudo); if (rut === null) return mal.push(`Fila ${n}, ${nom}: RUT no válido`); if (rut && visto.has(rut)) return mal.push(`Fila ${n}, ${nom}: RUT repetido en el archivo`); visto.add(rut); const ar = g(r, 'area'), a = areas.find(x => ls(x.nombre) === ls(ar)), y = rut ? actuales.get(rut) : porNom.get(norm(nom)); filas.push({nom, rut, ar, area: a?.id, cargo: g(r, 'cargo'), y}); });
+  const dudas = [...new Set(filas.filter(x => !x.area).map(x => x.ar))], el1 = new Map(dudas.map(d => [d, el('select', {}, opArea(''))])), nuevos = filas.filter(x => !x.y).length, er = el('p.mal', {role: 'alert'});
+  const b = el('button.btn.pri', {disabled: !filas.length, onclick: async () => {
+    for (const x of filas) x.destino = x.area || el1.get(x.ar)?.value; if (filas.some(x => !x.destino)) { er.textContent = 'Elige el área que falta.'; return; }
+    trabajando('Cargando trabajadores'); let n = 0; const no = []; try { for (const x of filas) try { await subirTrab({id: x.y?.id || uid(), nombre: x.nom, rut: x.rut || x.y?.rut || null, area: x.destino, cargo: x.cargo || x.y?.cargo || '', activo: x.y?.activo ?? true}); n++; } catch (e) { if (sinRed(e) || faltaTabla(e)) throw e; no.push(`${x.nom}: ${/rut_key|duplicate/i.test(e.message) ? 'el RUT ya existe' : e.message}`); } } catch (e) { no.push(porQue(e)); }
+    await traerTrabajadores().catch(() => {}); listo(`${n} trabajador${n === 1 ? '' : 'es'} guardado${n === 1 ? '' : 's'}`); if (no.length) abrirHoja(el('h2', {}, 'Algunos no se guardaron'), no.slice(0, 30).map(t => el('p', {}, t)), el('div.pila', {}, el('button.btn.pri', {onclick: cerrarHoja}, 'Entendido'))); }}, `Cargar ${filas.length}`);
+  abrirHoja(el('h2', {}, 'Revisa antes de cargar'), el('p', {}, `${nuevos} nuevo${nuevos === 1 ? '' : 's'} y ${filas.length - nuevos} que se actualiza${filas.length - nuevos === 1 ? '' : 'n'}.`), dudas.map(d => el('label.c', {}, d ? `¿A qué área corresponde «${d}»?` : 'Filas sin área: ¿dónde van?', el1.get(d))), mal.length > 0 && [el('h3', {}, `No se cargarán (${mal.length})`), el('ul.res', {}, mal.slice(0, 40).map(t => el('li', {}, t)))], filas.some(x => !x.rut) && el('p.sec', {}, `${filas.filter(x => !x.rut).length} sin RUT: se cargan igual.`), filas.some(x => x.y && !x.y.activo) && el('p.sec', {}, `${filas.filter(x => x.y && !x.y.activo).length} dados de baja: siguen de baja hasta que los reactives.`), er, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+
 /* ---------- navegación ---------- */
 const ruta = () => decodeURIComponent(location.hash.slice(1)).split('/');
 const scrolls = {}; let previa = null, saltos = 0;
@@ -1513,7 +1571,7 @@ function pintar() {
   cerrarVisor?.(); cerrarVisor = null; document.body.classList.remove('visor'); vista.replaceChildren();
   const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; if (fuera) { fuera(); colorBarra(''); previa = clave; return; }
   $('#nav-cargar').lastChild.textContent = puedeEditar() ? 'Cargar' : 'Actualizar'; $('#nav-cargar').classList.toggle('gira', !puedeEditar()); $('#nav-cargar svg path').setAttribute('d', puedeEditar() ? 'M12 5v14M5 12h14' : 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6');
-  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b), control: vControl, aprobar: vAprobar, maestro: vMaestro, historial: () => vHistorial(b), observaciones: vObservaciones, vigencias: vVigencias, auditoria: vAuditoria, bitacora: vBitacora}[a] || vInicio)();
+  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b), control: vControl, aprobar: vAprobar, maestro: vMaestro, historial: () => vHistorial(b), observaciones: vObservaciones, vigencias: vVigencias, auditoria: vAuditoria, bitacora: vBitacora, trabajadores: vTrabajadores}[a] || vInicio)();
   const enT = ['terreno', 'salida', 'registros'].includes(a); $('#nav-terreno').toggleAttribute('aria-current', enT); $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes' && !enT); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
   colorBarra(a); scrollTo(0, scrolls[clave] || 0); previa = clave;
 }
