@@ -1,7 +1,7 @@
 {
   "id": "./carpeta-terreno",
-  "name": "Carpeta de terreno",
-  "short_name": "Carpeta",
+  "name": "Control Documental WF",
+  "short_name": "Control WF",
   "description": "Procedimientos, check list y notas de fortificación a mano, sin señal.",
   "lang": "es-CL",
   "start_url": "./index.html?app=1",
