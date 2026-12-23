@@ -1,0 +1,42 @@
+CARPETA DE TERRENO - versión 1.2.0
+
+A. SUPABASE (una sola vez, desde un computador)
+1. Crea la cuenta y un proyecto nuevo con un correo de Worldfine. Guarda la contraseña de la base de datos.
+2. Authentication > Sign In / Providers: desactiva "Allow new users to sign up".
+3. SQL Editor > New query: pega todo el archivo supabase.sql y presiona Run.
+4. Authentication > Users > Add user > Create new user: crea primero tu usuario, con "Auto Confirm User" marcado.
+5. SQL Editor, consulta nueva, con tu correo:
+   update public.perfiles set nombre = 'Tu nombre', activo = true, admin = true, editor = true
+   where correo = 'tu.correo@ejemplo.cl';
+6. En la configuración del proyecto copia la URL (https://xxxx.supabase.co) y la clave "publishable".
+   Pégalas en config.js. NUNCA pongas ahí la clave "secret" ni "service_role".
+
+B. PUBLICAR LA APP
+1. Sube todos los archivos de esta carpeta, sueltos, al repositorio de GitHub (o reemplaza los anteriores).
+2. Settings > Pages > Deploy from a branch > main > Save.
+3. No subas documentos, respaldos ni claves secretas.
+
+C. AGREGAR PERSONAS
+1. Crea cada usuario como en A.4, con una contraseña temporal. La app les pide cambiarla al entrar.
+2. En la app: Ajustes > Personas y permisos > Activar.
+   - Sube documentos: carga, edita, elimina y publica.
+   - Jefatura: ve además las áreas restringidas.
+   - Administra: activa personas y cambia permisos. Puede darse a sí mismo permiso de Jefatura.
+3. Cada uno abre la dirección, instala la app (Android: menú de Chrome > Instalar app; iPhone: Safari >
+   Compartir > Agregar a inicio), entra y elige sus áreas.
+
+D. QUITAR EL ACCESO A ALGUIEN
+Desactívalo en Personas y permisos; no borres el usuario primero. Cuando su teléfono se conecte y abra la app,
+se borran los documentos descargados. Un teléfono que no vuelva a conectarse los conserva.
+
+E. USO
+- Quien sube: carga, confirma el orden y toca "Publicar". Antes de eso nadie más ve los cambios.
+- Los demás reciben los cambios al abrir la app con internet. La app cerrada no descarga.
+- Máximo 50 MB por archivo.
+- Guarda aparte los originales: el plan gratis de Supabase no hace respaldos automáticos.
+- En los teléfonos los documentos no quedan cifrados por la app: usa bloqueo de pantalla.
+
+Para publicar cambios de la app, sube el número de VERSION en sw.js. Cambiar config.js no lo requiere.
+
+Componentes: pdf.js (Apache 2.0), docx-preview (Apache 2.0), JSZip (MIT), Barlow (OFL), fuentes Foxit y Liberation
+(licencias adjuntas).

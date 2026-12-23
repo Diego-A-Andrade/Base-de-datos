@@ -1,0 +1,56 @@
+// Guarda la app completa en el teléfono para que abra sin señal.
+// Al publicar cambios, sube el número de VERSION.
+const VERSION = '1.2.0';
+const PREFIJO = 'carpeta-terreno-';
+const CACHE = PREFIJO + VERSION;
+const COMPARTIDO = 'carpeta-terreno-compartido';
+const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png',
+  'pdf.min.mjs', 'pdf.worker.min.mjs', 'jszip.min.js', 'docx-preview.min.js',
+  'barlow-latin-400-normal.woff2', 'barlow-latin-600-normal.woff2',
+  'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2',
+  'FoxitDingbats.pfb', 'FoxitFixed.pfb', 'FoxitFixedBold.pfb', 'FoxitFixedBoldItalic.pfb', 'FoxitFixedItalic.pfb',
+  'FoxitSerif.pfb', 'FoxitSerifBold.pfb', 'FoxitSerifBoldItalic.pfb', 'FoxitSerifItalic.pfb', 'FoxitSymbol.pfb',
+  'LiberationSans-Regular.ttf', 'LiberationSans-Bold.ttf', 'LiberationSans-Italic.ttf', 'LiberationSans-BoldItalic.ttf'];
+const url = f => new URL(f, self.registration.scope).href;
+
+async function completar() {
+  const c = await caches.open(CACHE);
+  const faltan = [];
+  for (const f of ARCHIVOS) if (!await c.match(url(f))) faltan.push(new Request(url(f), {cache: 'reload'}));
+  if (faltan.length) await c.addAll(faltan);
+  return true;
+}
+self.addEventListener('install', e => e.waitUntil(completar()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  // Solo borra cachés antiguas de esta app: otras apps del mismo sitio no se tocan.
+  for (const k of await caches.keys()) if (k.startsWith(PREFIJO) && k !== CACHE && k !== COMPARTIDO) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('message', e => {
+  if (e.data === 'activar') self.skipWaiting();
+  if (e.data === 'verificar') e.waitUntil(completar().then(() => true, () => false).then(ok => e.ports[0] && e.ports[0].postMessage({ok, version: VERSION})));
+});
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
+  if (e.request.method === 'POST' && u.pathname.endsWith('/compartir')) { e.respondWith(recibir(e.request)); return; }
+  if (e.request.method !== 'GET') return;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    if (u.pathname.endsWith('/config.js')) { // la conexión puede cambiar sin publicar otra versión
+      try { const n = await fetch(url('config.js'), {cache: 'no-store', signal: AbortSignal.timeout(3000)}); if (n.ok) { await c.put(url('config.js'), n.clone()); return n; } } catch (err) { /* sin señal */ }
+    }
+    const r = await c.match(e.request.mode === 'navigate' ? url('index.html') : e.request, {ignoreSearch: true});
+    return r || fetch(e.request);
+  })());
+});
+async function recibir(req) {
+  try {
+    const datos = await req.formData();
+    const c = await caches.open(COMPARTIDO);
+    let i = 0;
+    for (const f of datos.getAll('archivos')) if (f instanceof File)
+      await c.put(url('compartido/' + Date.now() + '-' + i++), new Response(f, {headers: {'x-nombre': encodeURIComponent(f.name), 'content-type': f.type || 'application/octet-stream'}}));
+  } catch (err) { /* se abre la app igual */ }
+  return Response.redirect(url('index.html') + '?compartido=1', 303);
+}
