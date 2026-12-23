@@ -1,12 +1,12 @@
 // Guarda la app completa en el teléfono para que abra sin señal.
 // Al publicar cambios, sube el número de VERSION.
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const PREFIJO = 'carpeta-terreno-';
 const CACHE = PREFIJO + VERSION;
 const LECTOR = 'carpeta-terreno-lector'; // lector de escaneados: se guarda la primera vez que se usa
 const DEL_LECTOR = /\/(ocr\.min\.js|ocr-worker\.min\.js|tesseract-core[\w-]*\.wasm\.js|spa\.traineddata\.gz)$/;
 const COMPARTIDO = 'carpeta-terreno-compartido';
-const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'escaner.js', 'reportes.js', 'pdf-lib.min.js', 'config.js', 'manifest.webmanifest', 'logo.png', 'icono-wf-192.png', 'icono-wf-512.png',
+const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'escaner.js', 'reportes.js', 'pdf-lib.min.js', 'config.js', 'manifest.webmanifest', 'logo.png', 'icono-app-180.png', 'icono-app-192.png', 'icono-app-512.png', 'icono-app-m192.png', 'icono-app-m512.png',
   'pdf.min.mjs', 'pdf.worker.min.mjs', 'jszip.min.js', 'docx-preview.min.js',
   'barlow-latin-400-normal.woff2', 'barlow-latin-600-normal.woff2',
   'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2',
