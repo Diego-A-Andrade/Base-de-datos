@@ -1,4 +1,4 @@
-// Carpeta de terreno: documentos guardados en el teléfono (IndexedDB), sin servidor.
+// Control Documental WF: documentos guardados en el teléfono (IndexedDB), sin servidor.
 const $ = s => document.querySelector(s);
 const vista = $('#vista'), hoja = $('#hoja'), aviso = $('#aviso');
 vista.append = (...x) => Element.prototype.append.apply(vista, x.flat(9).filter(v => v != null && v !== false)); // permite condiciones sueltas
@@ -500,7 +500,7 @@ async function empaquetar(ids) { // sin ids = respaldo de todo; con ids = envío
     const env = areas.filter(a => !ids || ids.includes(a.id)), j = new TextEncoder().encode(JSON.stringify({app: 'carpeta-terreno', formato: 2, tipo: ids ? 'envio' : 'respaldo', origen: aj.origen, fecha: new Date().toISOString(), cats, areas: env, docs: lista}));
     items.push({nombre: 'carpeta.json', blob: new Blob([j]), crc: crc32(j)});
     if (items.reduce((a, x) => a + x.blob.size, 0) > 3.9e9) throw new Error('Supera los 4 GB. Envía menos áreas.');
-    const f = new File([armarZip(items)], seguro(ids ? (env.length < 3 ? env.map(a => a.nombre).join(' y ') : env.length + ' áreas') + ' ' + hoy() : 'Respaldo carpeta de terreno ' + hoy()) + '.zip', {type: 'application/zip'});
+    const f = new File([armarZip(items)], seguro(ids ? (env.length < 3 ? env.map(a => a.nombre).join(' y ') : env.length + ' áreas') + ' ' + hoy() : 'Respaldo Control Documental WF ' + hoy()) + '.zip', {type: 'application/zip'});
     delete hoja.dataset.fija; const cl = env.some(a => a.clave);
     abrirHoja(el('h2', {}, ids ? 'Envío listo' : 'Respaldo listo'), el('p.sec', {}, `${n_docs(lista.length)}, ${peso(f.size)}. ` + (ids ? 'Mándalo por WhatsApp, correo o tu nube. Quien lo reciba lo carga desde el botón Cargar.' : 'Guárdalo en el computador o en tu nube.')), cl && el('p.sec', {}, 'Las áreas con clave van cifradas: solo las abre quien tenga la clave.'),
       el('div.pila', {}, el('button.btn.pri', {onclick: async () => { if (await entregar(f)) { if (!ids) await ajustar('respaldo', Date.now()); cerrarHoja(); pintar(); } }}, ids ? 'Guardar envío' : 'Guardar respaldo'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
@@ -579,7 +579,7 @@ function traza() {
   return s;
 }
 let primeraVista = true;
-const saludo = () => { const h = new Date().getHours(), n = (CON && ses?.perfil?.nombre || '').trim().split(/\s+/)[0]; return n ? `${h < 6 || h >= 20 ? 'Buenas noches' : h < 12 ? 'Buenos días' : 'Buenas tardes'}, ${n}` : 'Carpeta de terreno'; };
+const saludo = () => { const h = new Date().getHours(), n = (CON && ses?.perfil?.nombre || '').trim().split(/\s+/)[0]; return n ? `${h < 6 || h >= 20 ? 'Buenas noches' : h < 12 ? 'Buenos días' : 'Buenas tardes'}, ${n}` : 'Control Documental WF'; };
 function fichaArea(a) { // carpeta con tantas hojas como documentos tenga (hasta 3)
   const l = docs.filter(d => d.area === a.id).sort((x, y) => (y.mod || 0) - (x.mod || 0)), ab = abierta(a), falta = sinBajar(a.id), n = ab && !falta ? l.length : 0, nov = l.filter(d => d.nov).length;
   return el('button.sep' + (!ab || falta ? '.fuera' : n ? '' : '.nada'), {style: tono(a), 'data-area': a.id, onclick: e => { e.currentTarget.style.viewTransitionName = 'area'; ir('a/' + a.id); }},
@@ -1103,7 +1103,7 @@ function sinAcceso() { // devuelve la pantalla a mostrar cuando no puede entrar
 }
 function vEntrar() {
   const c = el('input', {type: 'email', id: 'correo', autocomplete: 'username', required: true, inputmode: 'email', value: ses?.correo || ''}), k = el('input', {type: 'password', id: 'pass', autocomplete: 'current-password', required: true}), m = el('p.mal', {role: 'alert'}), b = el('button.btn.pri.todo', {type: 'submit'}, 'Entrar');
-  vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Carpeta de terreno'), el('p.sec', {style: {'margin-top': '8px'}}, 'Entra con el correo y la contraseña que te dieron. Solo necesitas internet esta vez y para recibir cambios.'),
+  vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Control Documental WF'), el('p.sec', {style: {'margin-top': '8px'}}, 'Entra con el correo y la contraseña que te dieron. Solo necesitas internet esta vez y para recibir cambios.'),
     el('form', {onsubmit: async e => { e.preventDefault(); if (b.disabled) return; b.disabled = true; b.textContent = 'Entrando…'; m.textContent = '';
       try { await entrar(c.value.trim(), k.value); } catch (e) { console.warn(e); m.textContent = sinRed(e) ? 'No hay conexión con el servidor. Revisa tu internet.' : e.codigo === 'invalid_credentials' || e.codigo === 'invalid_grant' ? 'Correo o contraseña incorrectos.' : e.estado === 429 ? 'Demasiados intentos. Espera unos minutos.' : 'No se pudo entrar: ' + e.message; b.disabled = false; b.textContent = 'Entrar'; } }},
       el('label.c', {}, 'Correo', c), el('label.c', {}, 'Contraseña', k), m, b, ses?.salir && el('button.btn.todo', {type: 'button', onclick: () => { delete ses.salir; pintar(); }}, 'Ahora no')));
@@ -1116,7 +1116,7 @@ async function entrar(correo, pass) {
   await ajustar('ultimo', ses.id); await guardarSes(); salidas = await misSalidas(); history.replaceState(history.state, '', '#'); pintar(); sincronizar();
 }
 function vEspera() {
-  vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Tu acceso no está activo'), el('p', {style: {'margin-top': '12px'}}, `Pide a quien administra la carpeta que active tu cuenta: ${ses.correo}`),
+  vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Tu acceso no está activo'), el('p', {style: {'margin-top': '12px'}}, `Pide a quien administra la app que active tu cuenta: ${ses.correo}`),
     el('div.pila', {}, el('button.btn.pri', {onclick: async () => { await sincronizar(); if (ses && !ses.perfil?.activo) avisar('Todavía no está activo'); }}, 'Revisar de nuevo'), el('button.btn', {onclick: salir}, 'Entrar con otra cuenta')));
 }
 async function salir() {

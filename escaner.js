@@ -61,7 +61,7 @@ export async function hacerPdf(paginas, pie, titulo) { // paginas: [{blob JPEG, 
   const L = s => Uint8Array.from([...s].map(c => c.charCodeAt(0) < 256 ? c.charCodeAt(0) : 45)), esc = s => s.normalize('NFC').replace(/[\\()]/g, '\\$&').replace(/[\r\n]+/g, ' '), out = [], pos = []; let off = 0;
   const pon = x => { const b = typeof x === 'string' ? L(x) : x; out.push(b); off += b.length; }, obj = (n, ...x) => { pos[n] = off; pon(n + ' 0 obj\n'); x.forEach(pon); pon('\nendobj\n'); };
   pon('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'); const N = paginas.length;
-  obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, `<</Type/Pages/Count ${N}/Kids[${paginas.map((_, i) => 5 + i * 3 + ' 0 R').join(' ')}]>>`); obj(3, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'); obj(4, `<</Title(${esc(titulo)})/Producer(Carpeta de terreno)>>`);
+  obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, `<</Type/Pages/Count ${N}/Kids[${paginas.map((_, i) => 5 + i * 3 + ' 0 R').join(' ')}]>>`); obj(3, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'); obj(4, `<</Title(${esc(titulo)})/Producer(Control Documental WF)>>`);
   for (const [i, p] of paginas.entries()) {
     const [W, H] = p.w > p.h ? [842, 595] : [595, 842], j = new Uint8Array(await p.blob.arrayBuffer()), k = Math.min(W / p.w, (H - 22) / p.h), w = p.w * k, h = p.h * k, s = L(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${((W - w) / 2).toFixed(2)} ${(22 + (H - 22 - h) / 2).toFixed(2)} cm /I Do Q\nBT /F 8 Tf .35 g 18 8 Td (${esc(pie + (N > 1 ? `   Página ${i + 1} de ${N}` : ''))}) Tj ET`), n = 5 + i * 3;
     obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I ${n + 1} 0 R>>/Font<</F 3 0 R>>>>/Contents ${n + 2} 0 R>>`);
