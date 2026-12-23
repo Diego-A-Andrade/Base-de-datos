@@ -71,8 +71,10 @@ function escribir(ops) { // [[store, valor, clave?] | [store, null, clave]] en u
 
 /* ---------- áreas y tipos de documento ---------- */
 const COLORES = ['#1f4e8c', '#1e6b4a', '#dba51f', '#0f7480', '#a3322a', '#5f3f86', '#46525c', '#8a4b1f', '#a8b1b5', '#8c2f63', '#51661f', '#b14a12'];
-const claro = c => ['#dba51f', '#a8b1b5'].includes(c);
-const tono = c => ({'--c': c?.color || '#46525c', '--t': claro(c?.color) ? '#14202a' : '#fff'});
+// Los valores guardados no cambian; en pantalla se ven con la paleta de la empresa
+const VISTA = ['#2f5f95', '#3f7466', '#cc5a0c', '#2b7488', '#8f3a40', '#5b5f93', '#5a6876', '#85633c', '#6b7986', '#7a5376', '#617345', '#a65a34'];
+const visto = c => VISTA[COLORES.indexOf(c)] || VISTA[6];
+const tono = c => ({'--c': visto(c?.color), '--t': '#fff'});
 let areas = (await todos('areas')).sort((a, b) => a.orden - b.orden);
 const primeraVez = !areas.length;
 if (primeraVez) {
@@ -511,6 +513,8 @@ const cabecera = (t, ...der) => el('div.cab', {}, boton('atras', 'Volver', volve
 
 /* ---------- vistas ---------- */
 let q = '';
+const logo = () => el('img.logo', {src: 'logo.png', alt: 'Worldfine Ingeniería y Geofísica', width: 605, height: 190});
+function carpeta() { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 52 42'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', 'M2 6a4 4 0 0 1 4-4h12.5a4 4 0 0 1 3 1.4L25 7.5h21a4 4 0 0 1 4 4V36a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z'); s.append(p); return s; }
 function vInicio() {
   const cuerpo = el('div', {});
   const borrar = boton('cerrar', 'Borrar búsqueda', () => { q = entrada.value = ''; pinta(); entrada.focus(); });
@@ -525,12 +529,13 @@ function vInicio() {
       nuevos > 0 && el('a.linea', {href: '#revisar'}, `Revisar ${n_docs(nuevos)} por ordenar`, ico('sigue')),
       venc > 0 && el('a.linea.mal', {href: '#vencidos'}, `${n_docs(venc)} con fecha vencida`, ico('sigue')),
       favs.length > 0 && [el('h2', {}, 'A mano'), el('div.mano', {}, favs.map(d => el('a', {href: '#d/' + d.id}, mini(d), el('span', {}, d.titulo))))],
-      el('div.seps', {}, areas.map(a => { const l = docs.filter(d => d.area === a.id).sort((x, y) => (y.mod || 0) - (x.mod || 0)), ab = abierta(a), falta = sinBajar(a.id);
-        return el('button.sep', {style: tono(a), onclick: () => ir('a/' + a.id)}, el('span.ceja', {}, el('span', {}, a.nombre), (a.clave || a.restringida) && ico('candado'), ab && el('b', {}, String(falta ? falta.n : l.length))), el('span.cuerpo', {}, !ab ? 'Se abre con clave' : falta ? `Sin descargar (${peso(falta.bytes)})` : l.length ? 'Último: ' + l[0].titulo : a.id === 'comunes' ? 'Planes de tránsito, evacuación y lo que usan todos' : 'Vacío')); })),
+      el('h2', {}, 'Áreas'), el('div.seps', {}, areas.map(a => { const l = docs.filter(d => d.area === a.id).sort((x, y) => (y.mod || 0) - (x.mod || 0)), ab = abierta(a), falta = sinBajar(a.id);
+        const n = falta ? falta.n : l.length;
+        return el('button.sep' + (!ab || falta ? '.fuera' : n ? '' : '.nada'), {style: tono(a), onclick: () => ir('a/' + a.id)}, el('span.carp', {}, carpeta(), ab ? n > 0 && el('b', {}, String(n)) : ico('candado')), el('span.ceja', {}, a.nombre, (a.restringida || a.clave) && ab && ico('candado')), ico('sigue'), el('span.cuerpo', {}, !ab ? 'Se abre con clave' : falta ? `Sin descargar (${peso(falta.bytes)})` : l.length ? l[0].titulo : a.id === 'comunes' ? 'Tránsito, evacuación y lo que usan todos' : 'Sin documentos')); })),
       rec.length > 0 && [el('h2', {}, 'Abiertos hace poco'), el('ul.docs', {}, rec.map(d => filaDoc(d, null, true)))]
     ].flat(9).filter(Boolean);
   };
-  vista.append(el('h1', {}, 'Carpeta de terreno'), el('div.busca', {}, ico('lupa'), entrada, borrar), CON && lineaSinc(), cuerpo); pinta();
+  vista.append(el('header.tope', {}, el('div.marca', {}, logo()), el('div.azul', {}, el('h1', {}, 'Carpeta de terreno'), el('div.busca', {}, ico('lupa'), entrada, borrar), CON && lineaSinc())), cuerpo); pinta();
 }
 let filtroCat = '';
 function vArea(id) {
@@ -657,7 +662,7 @@ function hojaArea(a) {
   const nueva = !a; a ||= {id: 'a' + uid(), nombre: '', color: COLORES[11], clave: null, orden: areas.length}; let color = a.color;
   const n = el('input', {type: 'text', value: a.nombre, autocomplete: 'off'}), suyos = docs.filter(d => d.area === a.id);
   const solo = CON && esJef() && a.id !== 'comunes' && el('input', {type: 'checkbox', checked: !!a.restringida});
-  const cs = el('div.colores', {role: 'group', 'aria-label': 'Color'}, COLORES.map((x, i) => el('button', {type: 'button', style: {'--c': x}, 'aria-label': 'Color ' + (i + 1), 'aria-pressed': String(x === color), onclick: e => { color = x; for (const b of cs.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); }})));
+  const cs = el('div.colores', {role: 'group', 'aria-label': 'Color'}, COLORES.map((x, i) => el('button', {type: 'button', style: {'--c': visto(x)}, 'aria-label': 'Color ' + (i + 1), 'aria-pressed': String(x === color), onclick: e => { color = x; for (const b of cs.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); }})));
   abrirHoja(el('h2', {}, nueva ? 'Área nueva' : 'Editar área'), el('label.c', {}, 'Nombre', n), el('label.c', {}, 'Color'), cs, solo && el('label.op', {}, solo, el('span', {}, 'Solo jefatura', el('span.sec', {}, 'La ven solo las personas con permiso de jefatura'))),
     el('div.pila', {}, el('button.btn.pri', {onclick: async () => { if (!n.value.trim()) return n.focus(); Object.assign(a, {nombre: n.value.trim(), color, pend: !!CON, ...(solo && {restringida: solo.checked})}); if (nueva) areas.push(a); await escribir([['areas', a]]); cerrarHoja(); quieto(); avisar(nueva ? 'Área creada' : 'Área guardada', nueva && !CON && 'Ponerle clave', () => hojaClave(a), 6000); }}, 'Guardar área'),
       !nueva && [!(CON && !a.clave) && a.id !== 'comunes' && (a.clave ? [el('button.btn', {onclick: () => hojaClave(a)}, 'Cambiar clave'), el('button.btn', {onclick: () => hojaQuitar(a)}, 'Quitar clave')] : el('button.btn', {onclick: () => hojaClave(a)}, 'Poner clave de acceso')),
@@ -981,7 +986,7 @@ function sinAcceso() { // devuelve la pantalla a mostrar cuando no puede entrar
 }
 function vEntrar() {
   const c = el('input', {type: 'email', id: 'correo', autocomplete: 'username', required: true, inputmode: 'email', value: ses?.correo || ''}), k = el('input', {type: 'password', id: 'pass', autocomplete: 'current-password', required: true}), m = el('p.mal', {role: 'alert'}), b = el('button.btn.pri.todo', {type: 'submit'}, 'Entrar');
-  vista.append(el('h1', {style: {'margin-top': '8vh'}}, 'Carpeta de terreno'), el('p.sec', {style: {'margin-top': '10px'}}, 'Entra con el correo y la contraseña que te dieron. Solo necesitas internet esta vez y para recibir cambios.'),
+  vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Carpeta de terreno'), el('p.sec', {style: {'margin-top': '8px'}}, 'Entra con el correo y la contraseña que te dieron. Solo necesitas internet esta vez y para recibir cambios.'),
     el('form', {onsubmit: async e => { e.preventDefault(); if (b.disabled) return; b.disabled = true; b.textContent = 'Entrando…'; m.textContent = '';
       try { await entrar(c.value.trim(), k.value); } catch (e) { console.warn(e); m.textContent = sinRed(e) ? 'No hay conexión con el servidor. Revisa tu internet.' : e.codigo === 'invalid_credentials' || e.codigo === 'invalid_grant' ? 'Correo o contraseña incorrectos.' : e.estado === 429 ? 'Demasiados intentos. Espera unos minutos.' : 'No se pudo entrar: ' + e.message; b.disabled = false; b.textContent = 'Entrar'; } }},
       el('label.c', {}, 'Correo', c), el('label.c', {}, 'Contraseña', k), m, b, ses?.salir && el('button.btn.todo', {type: 'button', onclick: () => { delete ses.salir; pintar(); }}, 'Ahora no')));
@@ -994,7 +999,7 @@ async function entrar(correo, pass) {
   await ajustar('ultimo', ses.id); await guardarSes(); history.replaceState(history.state, '', '#'); pintar(); sincronizar();
 }
 function vEspera() {
-  vista.append(el('h1', {style: {'margin-top': '8vh'}}, 'Tu acceso no está activo'), el('p', {style: {'margin-top': '12px'}}, `Pide a quien administra la carpeta que active tu cuenta: ${ses.correo}`),
+  vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Tu acceso no está activo'), el('p', {style: {'margin-top': '12px'}}, `Pide a quien administra la carpeta que active tu cuenta: ${ses.correo}`),
     el('div.pila', {}, el('button.btn.pri', {onclick: async () => { await sincronizar(); if (ses && !ses.perfil?.activo) avisar('Todavía no está activo'); }}, 'Revisar de nuevo'), el('button.btn', {onclick: salir}, 'Entrar con otra cuenta')));
 }
 async function salir() {
@@ -1027,14 +1032,17 @@ async function vPersonas() {
 const ruta = () => decodeURIComponent(location.hash.slice(1)).split('/');
 const scrolls = {}; let previa = null, saltos = 0;
 function ir(r, cambiar) { if (cambiar) { history.replaceState(history.state, '', '#' + r); pintar(); } else location.hash = r; }
+const oscuro = matchMedia('(prefers-color-scheme: dark)');
+const colorBarra = v => { const o = aj.tema === 'oscuro' || (aj.tema === 'auto' && oscuro.matches); document.querySelector('meta[name=theme-color]').content = v === 'a' ? (o ? '#0b2d57' : '#003068') : o ? '#0d1824' : '#ffffff'; };
+oscuro.addEventListener('change', () => colorBarra(ruta()[0]));
 function pintar() {
   const [a, b, c] = ruta(), clave = location.hash;
   cerrarVisor?.(); cerrarVisor = null; document.body.classList.remove('visor'); vista.replaceChildren();
-  const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; if (fuera) { fuera(); previa = clave; return; }
+  const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; if (fuera) { fuera(); colorBarra(''); previa = clave; return; }
   $('#nav-cargar').lastChild.textContent = puedeEditar() ? 'Cargar' : 'Actualizar'; $('#nav-cargar svg path').setAttribute('d', puedeEditar() ? 'M12 5v14M5 12h14' : 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6');
   ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas}[a] || vInicio)();
   $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes'); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
-  scrollTo(0, scrolls[clave] || 0); previa = clave;
+  colorBarra(a); scrollTo(0, scrolls[clave] || 0); previa = clave;
 }
 addEventListener('scroll', () => { if (previa === location.hash && !document.body.classList.contains('visor')) scrolls[previa] = scrollY; }, {passive: true});
 addEventListener('hashchange', () => { if (hoja.open && !hoja.dataset.fija) hoja.close(); if (!history.state) { history.replaceState({dentro: true}, ''); delete scrolls[location.hash]; } pintar(); });
