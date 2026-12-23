@@ -1,10 +1,12 @@
 // Guarda la app completa en el teléfono para que abra sin señal.
 // Al publicar cambios, sube el número de VERSION.
-const VERSION = '1.3.0';
+const VERSION = '1.5.0';
 const PREFIJO = 'carpeta-terreno-';
 const CACHE = PREFIJO + VERSION;
+const LECTOR = 'carpeta-terreno-lector'; // lector de escaneados: se guarda la primera vez que se usa
+const DEL_LECTOR = /\/(ocr\.min\.js|ocr-worker\.min\.js|tesseract-core[\w-]*\.wasm\.js|spa\.traineddata\.gz)$/;
 const COMPARTIDO = 'carpeta-terreno-compartido';
-const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'config.js', 'manifest.webmanifest', 'logo.png', 'icono-wf-192.png', 'icono-wf-512.png',
+const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'escaner.js', 'config.js', 'manifest.webmanifest', 'logo.png', 'icono-wf-192.png', 'icono-wf-512.png',
   'pdf.min.mjs', 'pdf.worker.min.mjs', 'jszip.min.js', 'docx-preview.min.js',
   'barlow-latin-400-normal.woff2', 'barlow-latin-600-normal.woff2',
   'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2',
@@ -23,7 +25,7 @@ async function completar() {
 self.addEventListener('install', e => e.waitUntil(completar()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   // Solo borra cachés antiguas de esta app: otras apps del mismo sitio no se tocan.
-  for (const k of await caches.keys()) if (k.startsWith(PREFIJO) && k !== CACHE && k !== COMPARTIDO) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith(PREFIJO) && k !== CACHE && k !== COMPARTIDO && k !== LECTOR) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener('message', e => {
@@ -40,6 +42,7 @@ self.addEventListener('fetch', e => {
     if (u.pathname.endsWith('/config.js')) { // la conexión puede cambiar sin publicar otra versión
       try { const n = await fetch(url('config.js'), {cache: 'no-store', signal: AbortSignal.timeout(3000)}); if (n.ok) { await c.put(url('config.js'), n.clone()); return n; } } catch (err) { /* sin señal */ }
     }
+    if (DEL_LECTOR.test(u.pathname)) { const l = await caches.open(LECTOR), h = await l.match(e.request); if (h) return h; const n = await fetch(e.request); if (n.ok) await l.put(e.request, n.clone()); return n; }
     const r = await c.match(e.request.mode === 'navigate' ? url('index.html') : e.request, {ignoreSearch: true});
     return r || fetch(e.request);
   })());

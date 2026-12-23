@@ -20,13 +20,17 @@
 <main id="vista" tabindex="-1"></main>
 <nav id="nav" aria-label="Principal">
   <a href="#" id="nav-inicio"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Carpeta</a>
+  <a href="#terreno" id="nav-terreno"><svg viewBox="0 0 24 24"><path d="M4 7h4l1.500-2.500h5L16 7h4v12H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7"/></svg>Terreno</a>
   <button id="nav-cargar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Cargar</button>
   <a href="#ajustes" id="nav-ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Ajustes</a>
 </nav>
 <input type="file" id="in-archivos" multiple hidden>
 <input type="file" id="in-foto" accept="image/*" capture="environment" hidden>
 <input type="file" id="in-reemplazo" hidden>
+<input type="file" id="in-papel" accept="image/*" capture="environment" hidden>
+<input type="file" id="in-galeria" accept="image/*" multiple hidden>
 <dialog id="hoja"></dialog>
+<dialog id="escaner" aria-label="Ajustar la foto del papel"></dialog>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
 <script src="config.js"></script>
 <script src="app.js" type="module"></script>

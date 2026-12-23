@@ -1,6 +1,7 @@
 // Carpeta de terreno: documentos guardados en el teléfono (IndexedDB), sin servidor.
 const $ = s => document.querySelector(s);
 const vista = $('#vista'), hoja = $('#hoja'), aviso = $('#aviso');
+vista.append = (...x) => Element.prototype.append.apply(vista, x.flat(9).filter(v => v != null && v !== false)); // permite condiciones sueltas
 
 /* ---------- utilidades ---------- */
 function el(tag, at = {}, ...hijos) {
@@ -20,7 +21,7 @@ function el(tag, at = {}, ...hijos) {
 const ICO = {
   atras: 'M15 5l-7 7 7 7', cerrar: 'M6 6l12 12M18 6L6 18', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4',
   estrella: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z', mas: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
-  menos: 'M5 12h14', suma: 'M12 5v14M5 12h14', sube: 'M6 15l6-6 6 6', baja: 'M6 9l6 6 6-6', sigue: 'M9 5l7 7-7 7', candado: 'M8 11V8a4 4 0 0 1 8 0v3M5 11h14v9H5z'
+  menos: 'M5 12h14', suma: 'M12 5v14M5 12h14', sube: 'M6 15l6-6 6 6', baja: 'M6 9l6 6 6-6', sigue: 'M9 5l7 7-7 7', candado: 'M8 11V8a4 4 0 0 1 8 0v3M5 11h14v9H5z', camara: 'M4 7h4l1.500-2.500h5L16 7h4v12H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', radio: 'M7 9h10v12H7zM9.500 9V3M10 13h4M10 17h.01M14 17h.01', listo: 'M5 12.500l4.500 4.500L19 7.500', telefono: 'M6 3.500h3.500l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500V18a2.500 2.500 0 0 1-2.500 2.500A15.500 15.500 0 0 1 3.500 6 2.500 2.500 0 0 1 6 3.500', nube: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.600a4.200 4.200 0 0 1-.5 8.400M12 11v8M9 16.500l3 3 3-3'
 };
 function ico(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
@@ -28,6 +29,14 @@ function ico(n) {
   if (n === 'mas') s.style.strokeWidth = 4;
   s.append(p); return s;
 }
+const ICO_TIPO = {
+  procedimientos: 'M9 3h6v4H9zM8 5H5v16h14V5h-3M8.500 12h7M8.500 16h4.500', checklist: 'M3.500 6l2 2 3.500-3.500M3.500 13l2 2 3.500-3.500M13 6.500h7.500M13 13.500h7.500M5 20h15.500',
+  fortificacion: 'M6 21v-7a6 6 0 0 1 12 0v7zM12 8V3M7.500 9.800L4 6.300M16.500 9.800L20 6.300M6 15H2M18 15h4', transito: 'M2.500 6h11v10.500h-11zM13.500 10h4l4 3.500v3h-8M7 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  emergencia: 'M12 3.500l9.500 17h-19zM12 10v5M12 17.800v.01', planos: 'M3 6.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM9 4v13.500M15 6.500V20', seguridad: 'M12 3l8 3v6c0 4.800-3.400 7.800-8 9-4.600-1.200-8-4.200-8-9V6zM8.500 12l2.500 2.500 4.500-4.500',
+  informes: 'M4 20.500h16M7 17v-5M12 17V5M17 17V9', manuales: 'M5 4h14v17H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11', otros: 'M6 3h8l4 4v14H6zM14 3v4h4'
+};
+for (const k in ICO_TIPO) ICO['t_' + k] = ICO_TIPO[k];
+const icoTipo = id => ico(ICO['t_' + id] ? 't_' + id : 't_otros');
 const boton = (i, nombre, fn, at = {}) => el('button.ico', {'aria-label': nombre, onclick: fn, ...at}, ico(i));
 // Sin tildes ni mayúsculas, conservando el largo para poder resaltar
 const norm = s => (s || '').normalize('NFC').replace(/[^\x00-\x7f]/g, c => { const x = c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return x.length === c.length ? x : c; }).toLowerCase();
@@ -51,10 +60,10 @@ const cargarScript = src => cargarScript[src] ??= new Promise((ok, mal) => docum
 
 /* ---------- base de datos ---------- */
 const bd = await new Promise((ok, mal) => {
-  const r = indexedDB.open('carpeta-terreno', 2);
+  const r = indexedDB.open('carpeta-terreno', 3);
   r.onupgradeneeded = () => { const hay = r.result.objectStoreNames;
-    for (const s of ['docs', 'textos', 'cats', 'areas']) if (!hay.contains(s)) r.result.createObjectStore(s, {keyPath: 'id'});
-    for (const s of ['archivos', 'ajustes']) if (!hay.contains(s)) r.result.createObjectStore(s); };
+    for (const s of ['docs', 'textos', 'cats', 'areas', 'salidas']) if (!hay.contains(s)) r.result.createObjectStore(s, {keyPath: 'id'});
+    for (const s of ['archivos', 'ajustes', 'fotos']) if (!hay.contains(s)) r.result.createObjectStore(s); };
   r.onblocked = () => vista.replaceChildren(el('h1', {}, 'Cierra la otra ventana'), el('p', {}, 'La app está abierta en otra pestaña con la versión anterior. Ciérrala para continuar.'));
   r.onsuccess = () => { vista.replaceChildren(); r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => mal(r.error);
 }).catch(e => { vista.append(el('h1', {}, 'No se puede guardar en este navegador'), el('p', {}, 'Abre la app fuera del modo incógnito y vuelve a intentarlo.')); throw e; });
@@ -132,7 +141,7 @@ async function ops(d, blob, tx, plano) {
   return [['docs', {id, area: ar, mod, fav, visto, rec, srvMod, pend, sec: await cJson(k, s)}], ...(blob ? [['archivos', {sec: new Blob([await cifrar(k, await blob.arrayBuffer())])}, id]] : []), ...(tx ? [['textos', {id, sec: await cJson(k, tx)}]] : [])];
 }
 const guardar = async (d, cambio) => { if (cambio) { d.mod = Date.now(); if (CON) d.pend = true; } await escribir(await ops(d)); };
-async function leerArchivo(d) { const x = await leer('archivos', d.id); return x?.sec ? new Blob([await descifrar(llaves.get(d.area), new Uint8Array(await x.sec.arrayBuffer()))], {type: MIME[ext(d.archivo)] || 'application/octet-stream'}) : x; }
+async function leerArchivo(d) { if (d.suelto) return d.blob; const x = await leer('archivos', d.id); return x?.sec ? new Blob([await descifrar(llaves.get(d.area), new Uint8Array(await x.sec.arrayBuffer()))], {type: MIME[ext(d.archivo)] || 'application/octet-stream'}) : x; }
 async function mover(d, id) { // cambia de área y vuelve a guardar el archivo según corresponda
   if ((d.area || '') === (id || '')) return guardar(d, true);
   const blob = await leerArchivo(d), antes = d.area; d.area = id; d.mod = Date.now(); if (CON) d.pend = true;
@@ -300,6 +309,34 @@ async function extraer(blob, t, paso = () => {}) {
   } else if (t === 'txt') r.paginas = [(await leerTexto(blob)).slice(0, 2e6)];
   return r;
 }
+/* lector de texto para escaneados: se baja la primera vez que se usa (6 MB), solo en el equipo de quien carga */
+let _ocr = null;
+async function leerImagenes(d, paso) {
+  await cargarScript('ocr.min.js'); const base = new URL('./', location.href).href;
+  _ocr ??= Tesseract.createWorker('spa', 1, {workerPath: base + 'ocr-worker.min.js', corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none', logger: () => {}}).catch(e => { _ocr = null; throw e; });
+  const w = await _ocr, blob = await leerArchivo(d), pags = [], dibuja = async (an, al, fn) => { const k = Math.min(3, 2200 / Math.max(an, al)), c = el('canvas', {}); c.width = an * k; c.height = al * k; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await fn(g, k); const {data} = await w.recognize(c); c.width = 0; return data.confidence > 35 ? data.text.replace(/\s+/g, ' ').trim() : ''; };
+  if (d.tipo === 'pdf') {
+    const pdf = await abrirPdf(blob);
+    try { for (let i = 1; i <= pdf.numPages; i++) { paso(i, pdf.numPages); const p = await pdf.getPage(i), v = p.getViewport({scale: 1}); pags.push(await dibuja(v.width, v.height, (g, k) => p.render({canvasContext: g, viewport: p.getViewport({scale: k})}).promise)); p.cleanup(); } } finally { pdf.loadingTask.destroy(); }
+  } else { paso(1, 1); const b = await createImageBitmap(blob); pags.push(await dibuja(b.width, b.height, (g, k) => g.drawImage(b, 0, 0, b.width * k, b.height * k))); b.close(); }
+  return pags;
+}
+const porLeerTexto = () => docs.filter(d => (d.sinTexto || (d.tipo === 'img' && !textos.get(d.id)?.paginas?.length)) && !d.ocr && !d.fallo);
+let leyendo = false;
+async function ocrPendientes(lista, estado) { // no bloquea: se puede seguir usando la app
+  if (leyendo) return; leyendo = true; let n = 0, bloqueo = null; try { bloqueo = await navigator.wakeLock?.request('screen'); } catch { /* opcional */ }
+  try {
+    for (const [i, d] of lista.entries()) {
+      if (!docs.includes(d)) continue;
+      const p = await leerImagenes(d, (a, b) => estado(`Leyendo escaneados: ${i + 1} de ${lista.length}, página ${a} de ${b}`)); if (!docs.includes(d)) continue;
+      const tx = {...(textos.get(d.id) || {id: d.id, medidas: null}), paginas: p}, hay = p.join('').length > 10; d.ocr = true; d.sinTexto = !hay && d.tipo === 'pdf'; delete d._n; d.reindice = true; if (CON) d.pend = true;
+      if (d.nuevo && hay) { const t = p.join('\n'), v = deducir(titulo(d.archivo), t); if (d.cat === 'otros') d.cat = clasificar(d.archivo, t); d.version ||= v.version || ''; d.mina ||= v.mina; }
+      await escribir(await ops(d, null, tx)); textos.set(d.id, tx); if (hay) n++; estado(null, d);
+    }
+    estado(n ? `Listo: se leyó el texto de ${n_docs(n)}` : 'No se encontró texto legible', null, true);
+  } catch (e) { console.warn(e); estado(navigator.onLine ? 'No se pudo leer el texto de los escaneados' : 'La primera vez se necesita internet para leer escaneados', null, true); }
+  finally { leyendo = false; bloqueo?.release?.().catch(() => {}); if (_ocr) { const w = _ocr; _ocr = null; w.then(x => x.terminate()).catch(() => {}); } }
+}
 async function leerTexto(b) { const a = await b.arrayBuffer(); try { return new TextDecoder('utf-8', {fatal: true}).decode(a); } catch { return new TextDecoder('windows-1252').decode(a); } }
 
 /* ---------- ZIP (respaldo) ---------- */
@@ -434,7 +471,7 @@ async function empaquetar(ids) { // sin ids = respaldo de todo; con ids = envío
     const seguro = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/[. ]+$/, '').slice(0, 110) || 'Documento', usados = new Set(), items = [], lista = [];
     for (const d of (await todos('docs')).filter(d => !ids || ids.includes(d.area))) {
       const x = await leer('archivos', d.id), a = area(d.area); if (!x) continue;
-      const {fav, visto, rec, nuevo, reemplaza, srvMod, srvArch, pend, ...m} = d, meta = ids ? m : d;
+      const {fav, visto, rec, nuevo, reemplaza, srvMod, srvArch, pend, nov, ...m} = d, meta = ids ? m : d;
       if (d.sec) {
         const ruta = `Con clave/${d.id}.bin`, rutaTexto = `Con clave/${d.id}.texto.bin`, t = await leer('textos', d.id);
         items.push({nombre: ruta, blob: x.sec, crc: crc32(new Uint8Array(await x.sec.arrayBuffer()))}); if (t?.sec) items.push({nombre: rutaTexto, blob: new Blob([t.sec]), crc: crc32(t.sec)});
@@ -505,7 +542,7 @@ const vencido = d => d.vence && d.vence < hoy();
 function filaDoc(d, r, conArea) {
   const fav = el('button.ico.fav', {'aria-label': 'Dejar a mano', 'aria-pressed': String(d.fav), onclick: async () => { d.fav = !d.fav; fav.setAttribute('aria-pressed', String(d.fav)); await guardar(d); avisar(d.fav ? 'Quedó a mano en el inicio' : 'Ya no está a mano'); }}, ico('estrella'));
   return el('li', {}, el('a', {href: '#d/' + d.id + (r?.pag > 0 ? '/' + (r.pag + 1) : '')}, mini(d), el('span', {}, el('span.tit', {}, r ? resaltar(d.titulo, r.w) : d.titulo),
-    el('span.datos', {}, el('span', {}, sello(d)), conArea && [el('span', {}, area(d.area)?.nombre || 'Sin área'), el('span', {}, cat(d.cat).nombre)], d.version && el('span', {}, 'Rev. ' + d.version), d.mina && el('span', {}, d.mina), d.lugar && el('span', {}, d.lugar), d.vence && el('span' + (vencido(d) ? '.mal' : ''), {}, (vencido(d) ? 'Vencido el ' : 'Vence el ') + fecha(d.vence))),
+    el('span.datos', {}, faltaLeer(d) && el('span.nov.pl', {}, 'Por leer'), d.nov && el('span.nov', {}, d.nov), el('span', {}, sello(d)), conArea && [el('span', {}, area(d.area)?.nombre || 'Sin área'), el('span', {}, cat(d.cat).nombre)], d.version && el('span', {}, 'Rev. ' + d.version), d.mina && el('span', {}, d.mina), d.lugar && el('span', {}, d.lugar), d.vence && el('span' + (vencido(d) ? '.mal' : ''), {}, (vencido(d) ? 'Vencido el ' : 'Vence el ') + fecha(d.vence))),
     r && fragmento(r))), fav);
 }
 const volver = () => history.state?.dentro ? history.back() : ir('');
@@ -514,28 +551,57 @@ const cabecera = (t, ...der) => el('div.cab', {}, boton('atras', 'Volver', volve
 /* ---------- vistas ---------- */
 let q = '';
 const logo = () => el('img.logo', {src: 'logo.png', alt: 'Worldfine Ingeniería y Geofísica', width: 605, height: 190});
-function carpeta() { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 52 42'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', 'M2 6a4 4 0 0 1 4-4h12.5a4 4 0 0 1 3 1.4L25 7.5h21a4 4 0 0 1 4 4V36a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z'); s.append(p); return s; }
+// La onda del logo: en reposo es la firma del encabezado, al descargar es la barra de avance
+function traza() {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), y = [0, 0, 0, 1, -1, 2, -3, 2, -6, 9, -14, 11, -5, 15, -17, 12, -8, 5, -10, 13, -7, 4, -3, 5, -4, 2, -1, 1, 0, 0, 0], d = 'M0 20' + y.map((v, i) => `L${100 + i * 5.4} ${20 + v}`).join('') + 'L400 20';
+  s.setAttribute('viewBox', '0 0 400 40'); s.setAttribute('class', 'traza' + (primeraVista ? ' dibuja' : '')); s.setAttribute('aria-hidden', 'true');
+  for (const c of ['base', 'luz']) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('pathLength', 100); p.setAttribute('class', c); s.append(p); }
+  return s;
+}
+let primeraVista = true;
+const saludo = () => { const h = new Date().getHours(), n = (CON && ses?.perfil?.nombre || '').trim().split(/\s+/)[0]; return n ? `${h < 6 || h >= 20 ? 'Buenas noches' : h < 12 ? 'Buenos días' : 'Buenas tardes'}, ${n}` : 'Carpeta de terreno'; };
+function fichaArea(a) { // carpeta con tantas hojas como documentos tenga (hasta 3)
+  const l = docs.filter(d => d.area === a.id).sort((x, y) => (y.mod || 0) - (x.mod || 0)), ab = abierta(a), falta = sinBajar(a.id), n = ab && !falta ? l.length : 0, nov = l.filter(d => d.nov).length;
+  return el('button.sep' + (!ab || falta ? '.fuera' : n ? '' : '.nada'), {style: tono(a), 'data-area': a.id, onclick: e => { e.currentTarget.style.viewTransitionName = 'area'; ir('a/' + a.id); }},
+    el('span.atras'), Array.from({length: Math.min(3, n)}, (_, i) => el('i', {style: {'--i': i}})),
+    el('span.frente', {}, el('span.ceja', {}, a.nombre), el('span.pie', {}, !ab ? [ico('candado'), 'Con clave'] : falta ? [ico('nube'), 'Descargar ' + peso(falta.bytes)] : n ? [el('b', {}, String(n)), n === 1 ? 'documento' : 'documentos', a.restringida && ico('candado')] : 'Sin documentos')),
+    nov > 0 && el('span.globo', {'aria-label': `${nov} por ver`}, String(nov)));
+}
+function accesos() {
+  const orden = ['emergencia', 'checklist', 'fortificacion', 'procedimientos'], l = cats.filter(c => docs.some(d => d.cat === c.id && d.area)).sort((a, b) => (orden.indexOf(a.id) + 1 || 9) - (orden.indexOf(b.id) + 1 || 9));
+  const ct = (cfg('contactos').length > 0 || puedeEditar()) && el('a', {href: '#contactos'}, el('span', {}, ico('radio')), 'Radio y contactos');
+  return (l.length > 0 || ct) && el('div.accesos', {}, l.map(c => { const x = docs.filter(d => d.cat === c.id && d.area); return el('a' + (c.id === 'emergencia' ? '.sos' : ''), {href: x.length === 1 ? '#d/' + x[0].id : '#t/' + c.id}, el('span', {}, icoTipo(c.id)), c.id === 'emergencia' ? 'Emergencia' : c.id === 'fortificacion' ? 'Fortificación' : c.id === 'transito' ? 'Tránsito' : c.nombre); }).reduce((a, x, i) => { a.push(x); if (i === (l[0]?.id === 'emergencia' ? 0 : -1)) a.push(ct); return a; }, l[0]?.id === 'emergencia' ? [] : [ct]));
+}
+function vTipo(id) {
+  const c = cats.find(c => c.id === id), l = docs.filter(d => d.cat === id && d.area); if (!c || !l.length) return ir('', true);
+  vista.append(el('div.banda', {}, cabecera(c.nombre)), ...areas.map(a => [a, l.filter(d => d.area === a.id).sort((x, y) => x.titulo.localeCompare(y.titulo, 'es', {numeric: true}))]).filter(g => g[1].length).flatMap(([a, x]) => [el('h2', {}, a.nombre), el('ul.docs', {}, x.map(d => filaDoc(d)))]));
+}
 function vInicio() {
   const cuerpo = el('div', {});
   const borrar = boton('cerrar', 'Borrar búsqueda', () => { q = entrada.value = ''; pinta(); entrada.focus(); });
   const entrada = el('input', {type: 'search', id: 'q', placeholder: 'Buscar en todos los documentos', 'aria-label': 'Buscar en todos los documentos', enterkeyhint: 'search', autocomplete: 'off', oninput: () => { q = entrada.value; pinta(); }, onkeydown: e => e.key === 'Enter' && entrada.blur()});
   entrada.value = q;
   const pinta = () => { borrar.hidden = !q; cuerpo.replaceChildren(...(q.trim().length > 1 ? resultados() : portada())); };
-  const resultados = () => { const r = buscar(q); return r.length ? [el('h2', {}, n_docs(r.length)), el('ul.docs', {}, r.slice(0, 60).map(x => filaDoc(x.d, x, true)))] : [el('div.vacio', {}, el('h2', {}, 'Nada con esas palabras'), el('p', {}, 'Prueba con menos palabras o con el nombre de la labor.'), areas.some(a => sinBajar(a.id)) && el('p.sec', {}, 'Solo se busca en las áreas descargadas en este teléfono.'), areas.some(a => !abierta(a)) && el('p.sec', {}, 'Las áreas cerradas con clave no se incluyen.'), docs.some(d => d.sinTexto || d.tipo === 'img') && el('p.sec', {}, 'Las fotos y los PDF escaneados solo se encuentran por título, lugar o notas.'))]; };
+  const resultados = () => { const r = buscar(q); return r.length ? [el('h2', {}, n_docs(r.length)), el('ul.docs', {}, r.slice(0, 60).map(x => filaDoc(x.d, x, true)))] : [el('div.vacio', {}, el('h2', {}, 'Nada con esas palabras'), el('p', {}, 'Prueba con menos palabras o con el nombre de la labor.'), areas.some(a => sinBajar(a.id)) && el('p.sec', {}, 'Solo se busca en las áreas descargadas en este teléfono.'), areas.some(a => !abierta(a)) && el('p.sec', {}, 'Las áreas cerradas con clave no se incluyen.'), docs.some(d => d.sinTexto || d.tipo === 'img') && el('p.sec', {}, 'Hay fotos o PDF escaneados sin texto reconocido: esos solo se encuentran por título, lugar o notas.'))]; };
   const portada = () => {
-    const nuevos = docs.filter(d => d.nuevo).length, favs = docs.filter(d => d.fav).sort((a, b) => b.visto - a.visto), rec = docs.filter(d => d.visto && !d.fav).sort((a, b) => b.visto - a.visto).slice(0, 5), venc = docs.filter(vencido).length;
+    const nuevos = docs.filter(d => d.nuevo).length, favs = docs.filter(d => d.fav).sort((a, b) => b.visto - a.visto), rec = docs.filter(d => d.visto && !d.fav).sort((a, b) => b.visto - a.visto).slice(0, 5), venc = docs.filter(vencido).length, novs = docs.filter(d => d.nov).sort((a, b) => (b.mod || 0) - (a.mod || 0));
     return [
+      CON && lineaSinc('botones'),
       !docs.length && puedeEditar() && el('div.vacio', {}, el('h2', {}, 'Carga tus primeros documentos'), el('p', {}, 'Elige varios a la vez: PDF, Word, Excel, fotos o un ZIP con carpetas. Se ordenan solos y quedan en el teléfono.'), el('button.btn.pri.todo', {onclick: hojaCargar}, 'Cargar documentos')),
       nuevos > 0 && el('a.linea', {href: '#revisar'}, `Revisar ${n_docs(nuevos)} por ordenar`, ico('sigue')),
       venc > 0 && el('a.linea.mal', {href: '#vencidos'}, `${n_docs(venc)} con fecha vencida`, ico('sigue')),
+      tarjetaTerreno(), porConfirmar().length > 0 && el('a.linea.aten', {href: '#porleer'}, `Confirma la lectura de ${n_docs(porConfirmar().length)}`, ico('sigue')),
+      accesos(),
+      novs.length > 0 && [el('div.titulo', {}, el('h2', {}, 'Novedades'), el('button', {onclick: async () => { for (const d of novs) { delete d.nov; await guardar(d); } pinta(); }}, 'Marcar como vistas')), el('ul.docs', {}, novs.slice(0, 4).map(d => filaDoc(d, null, true))), novs.length > 4 && el('p.sec.chico', {style: {'margin-top': '10px'}}, `y ${novs.length - 4} más en sus áreas`)],
       favs.length > 0 && [el('h2', {}, 'A mano'), el('div.mano', {}, favs.map(d => el('a', {href: '#d/' + d.id}, mini(d), el('span', {}, d.titulo))))],
-      el('h2', {}, 'Áreas'), el('div.seps', {}, areas.map(a => { const l = docs.filter(d => d.area === a.id).sort((x, y) => (y.mod || 0) - (x.mod || 0)), ab = abierta(a), falta = sinBajar(a.id);
-        const n = falta ? falta.n : l.length;
-        return el('button.sep' + (!ab || falta ? '.fuera' : n ? '' : '.nada'), {style: tono(a), onclick: () => ir('a/' + a.id)}, el('span.carp', {}, carpeta(), ab ? n > 0 && el('b', {}, String(n)) : ico('candado')), el('span.ceja', {}, a.nombre, (a.restringida || a.clave) && ab && ico('candado')), ico('sigue'), el('span.cuerpo', {}, !ab ? 'Se abre con clave' : falta ? `Sin descargar (${peso(falta.bytes)})` : l.length ? l[0].titulo : a.id === 'comunes' ? 'Tránsito, evacuación y lo que usan todos' : 'Sin documentos')); })),
+      el('h2', {}, 'Áreas'), el('div.seps', {}, areas.map(fichaArea)),
       rec.length > 0 && [el('h2', {}, 'Abiertos hace poco'), el('ul.docs', {}, rec.map(d => filaDoc(d, null, true)))]
     ].flat(9).filter(Boolean);
   };
-  vista.append(el('header.tope', {}, el('div.marca', {}, logo()), el('div.azul', {}, el('h1', {}, 'Carpeta de terreno'), el('div.busca', {}, ico('lupa'), entrada, borrar), CON && lineaSinc())), cuerpo); pinta();
+  const caja = el('div.busca', {}, ico('lupa'), entrada, borrar), azul = el('div.azul', {}, el('div.hola', {}, el('h1', {}, saludo()), CON && lineaSinc('texto')), traza(), caja);
+  vista.append(el('div.marca', {}, logo()), azul, cuerpo); pinta(); azul.style.top = 10 - caja.offsetTop + 'px';
+  if (primeraVista) { document.body.classList.add('llegada'); setTimeout(() => document.body.classList.remove('llegada'), 1400); primeraVista = false; }
+  if (CON) estadoSinc();
 }
 let filtroCat = '';
 function vArea(id) {
@@ -554,6 +620,7 @@ function vArea(id) {
     cuerpo.replaceChildren(...grupos.filter(g => !filtroCat || g[0].id === filtroCat).flatMap(([c, x]) => [el('h2', {}, c.nombre), el('ul.docs', {}, x.map(d => filaDoc(d)))]));
   };
   vista.append(el('div.banda', {style: tono(a)}, cabecera(a.nombre, a.clave && boton('candado', 'Cerrar área con clave', () => { cerrarArea(a); ir('', true); avisar(a.nombre + ' quedó cerrada'); }), puedeEditar() && boton('mas', 'Opciones del área', () => hojaArea(a))), grupos.length > 1 && fila));
+  if (CON || salidas.some(s => s.area === id)) vista.append(el('a.linea', {href: supervisa() ? '#registros/' + id : '#terreno'}, 'Registros de terreno', ico('sigue')));
   const falta = sinBajar(id);
   if (l.length) { pinta(); vista.append(cuerpo); }
   else if (falta) vista.append(el('div.vacio', {}, el('h2', {}, 'No está en este teléfono'), el('p', {}, `Tiene ${n_docs(falta.n)}. Al descargarla la verás sin señal y se mantendrá al día.`), el('button.btn.pri.todo', {onclick: () => bajarArea(id)}, `Descargar ${peso(falta.bytes)}`)), lineaSinc());
@@ -572,17 +639,19 @@ function vRevisar() {
     const prev = docs.find(o => o.id === d.reemplaza), ck = prev && el('input', {type: 'checkbox'});
     if (ck) d._ck = ck;
     return el('div.rev', {}, mini(d), el('div', {}, t, ar, s, prev && el('label.ck', {}, ck, `Es la versión nueva de «${prev.titulo}»${prev.version ? ' (Rev. ' + prev.version + ')' : ''}. Quitar la anterior.`),
-      d.fallo && el('p.chico.mal', {}, 'No se pudo leer por dentro. Queda guardado, pero puede estar dañado o tener clave.'), d.sinTexto && el('p.chico.sec', {}, 'Es un PDF escaneado: se busca solo por título.')));
+      d.fallo && el('p.chico.mal', {}, 'No se pudo leer por dentro. Queda guardado, pero puede estar dañado o tener clave.'), (d.sinTexto || d.tipo === 'img') && !d.ocr && el('p.chico.sec', {'data-ocr': d.id}, 'Es una imagen: se está leyendo su texto.')));
   });
   const todosA = l.length > 1 && el('select', {onchange: () => { if (todosA.value) for (const x of selArea) x.value = todosA.value; }}, el('option', {value: ''}, 'Elegir uno por uno'), opArea('').slice(1));
-  vista.append(cabecera('Revisa el orden'), el('p.sec', {}, 'Así quedaron clasificados. Corrige lo que no calce.'), todosA && el('label.c', {}, 'Poner todos en el área', todosA), ...filas,
+  const pedir1 = el('input', {type: 'checkbox'}), avance = el('p.chico.sec', {role: 'status', style: {'margin-top': '10px'}});
+  const im = l.filter(d => porLeerTexto().includes(d)); if (im.length) setTimeout(() => ocrPendientes(im, (t, d, fin) => { if (t) { avance.textContent = t; } if (d) { const n = document.querySelector(`[data-ocr="${d.id}"]`); if (n) { n.textContent = d.sinTexto || !textos.get(d.id)?.paginas?.join('') ? 'Sin texto reconocible: se busca solo por título.' : 'Texto reconocido: se puede buscar por dentro.'; const f = l.indexOf(d), s = filas[f]?.querySelector('select[aria-label="Tipo de documento"]'); if (s) s.value = d.cat; } } }), 60);
+  vista.append(cabecera('Revisa el orden'), el('p.sec', {}, 'Así quedaron clasificados. Corrige lo que no calce.'), todosA && el('label.c', {}, 'Poner todos en el área', todosA), CON && el('label.op', {}, pedir1, el('span', {}, 'Pedir «Leí y entendí»', el('span.sec', {}, 'Cada persona deberá confirmar que los leyó'))), avance, ...filas,
     el('button.btn.pri.todo', {style: {'margin-top': '20px'}, onclick: async e => {
       const falta = selArea.filter(x => !x.value); selArea.forEach(x => x.toggleAttribute('data-falta', !x.value));
       if (falta.length) { falta[0].scrollIntoView({block: 'center'}); return avisar(falta.length === 1 ? 'Falta elegir el área de un documento' : `Falta elegir el área de ${falta.length} documentos`); }
       e.currentTarget.disabled = true;
       for (const d of l) {
-        const ck = d._ck?.checked, o = ck && docs.find(x => x.id === d.reemplaza), id = d._ar.value; delete d._ck; delete d._ar; delete d.reemplaza; d.nuevo = false;
-        if (o) { d.fav = o.fav; d.notas ||= o.notas; d.mina ||= o.mina; d.lugar ||= o.lugar; }
+        const ck = d._ck?.checked, o = ck && docs.find(x => x.id === d.reemplaza), id = d._ar.value; delete d._ck; delete d._ar; delete d.reemplaza; d.nuevo = false; if (pedir1.checked) d.confirmar = true;
+        if (o) { d.fav = o.fav; if (o.confirmar) d.confirmar = true; d.notas ||= o.notas; d.mina ||= o.mina; d.lugar ||= o.lugar; }
         await mover(d, id);
         if (o) await quitarDoc(o);
       }
@@ -600,11 +669,12 @@ function hojaDoc(d) {
     el('div.pila', {}, el('button.btn', {onclick: () => { cerrarHoja(); compartirDoc(d); }}, 'Compartir o abrir con otra app'), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
   const c = {}, campo = (k, nombre, at = {}) => el('label.c', {}, nombre, c[k] = el('input', {type: 'text', value: d[k] || '', autocomplete: 'off', ...at}));
   const usados = [...new Set(['Mina Santos', 'Candelaria Norte', 'Candelaria Sur', ...docs.map(x => x.mina).filter(Boolean)])];
-  c.cat = el('select', {}, opciones(d.cat)); const ar = el('select', {}, opArea(d.area)); c.notas = el('textarea', {rows: 3}); c.notas.value = d.notas || '';
+  c.cat = el('select', {}, opciones(d.cat)); const ar = el('select', {}, opArea(d.area)); c.notas = el('textarea', {rows: 3}); const conf = el('input', {type: 'checkbox', checked: !!d.confirmar}); c.notas.value = d.notas || '';
   abrirHoja(el('h2', {}, 'Datos del documento'), campo('titulo', 'Título'), el('label.c', {}, 'Área', ar), el('label.c', {}, 'Tipo de documento', c.cat),
     el('div.dos', {}, campo('mina', 'Mina', {list: 'minas'}), campo('lugar', 'Labor o nivel'), campo('version', 'Revisión'), campo('vence', 'Vence el', {type: 'date'})), el('datalist', {id: 'minas'}, usados.map(m => el('option', {value: m}))),
-    el('label.c', {}, 'Notas', c.notas), el('p.chico.sec', {style: {'margin-top': '12px'}}, `${d.archivo}, ${peso(d.tam)}. Cargado el ${new Date(d.creado).toLocaleDateString('es-CL')}.`),
-    el('div.pila', {}, el('button.btn.pri', {onclick: async () => { for (const k in c) d[k] = c[k].value.trim(); d.titulo ||= titulo(d.archivo); delete d._n; await mover(d, ar.value); cerrarHoja(); pintar(); avisar('Datos guardados'); }}, 'Guardar datos'),
+    el('label.c', {}, 'Notas', c.notas), CON && el('label.op', {}, conf, el('span', {}, 'Pedir «Leí y entendí»', el('span.sec', {}, 'Cada persona debe confirmar esta versión'))), el('p.chico.sec', {style: {'margin-top': '12px'}}, `${d.archivo}, ${peso(d.tam)}. Cargado el ${new Date(d.creado).toLocaleDateString('es-CL')}.`),
+    el('div.pila', {}, el('button.btn.pri', {onclick: async () => { for (const k in c) d[k] = c[k].value.trim(); d.titulo ||= titulo(d.archivo); if (CON) d.confirmar = conf.checked; delete d._n; await mover(d, ar.value); cerrarHoja(); pintar(); avisar('Datos guardados'); }}, 'Guardar datos'),
+      CON && d.confirmar && d.srvMod && el('button.btn', {onclick: () => { cerrarHoja(); ir('lecturas/' + d.id); }}, 'Ver quién lo leyó'), porLeerTexto().includes(d) && el('button.btn', {onclick: () => { cerrarHoja(); avisar('Leyendo el texto…', null, null, 0); ocrPendientes([d], (t, _, fin) => fin ? (avisar(t), pintar()) : t && avisar(t, null, null, 0)); }}, 'Leer texto del escaneado'),
       el('button.btn', {onclick: () => { cerrarHoja(); compartirDoc(d); }}, 'Compartir o abrir con otra app'), el('button.btn', {onclick: () => { cerrarHoja(); const i = $('#in-reemplazo'); i.dataset.id = d.id; i.click(); }}, 'Reemplazar por versión nueva'), el('button.btn.mal', {onclick: () => eliminar(d)}, 'Eliminar')));
 }
 let destino = ''; // área desde la que se cargó
@@ -624,7 +694,7 @@ async function reemplazar(id, f) {
     try { x = await extraer(blob, t); } catch { fallo = true; }
     const texto = x.paginas.join('\n'), tx = {id, paginas: x.paginas, medidas: x.tam}, y = {...d, titulo: d.titulo === titulo(d.archivo) ? titulo(f.name) : d.titulo, archivo: f.name, tipo: t, tam: blob.size, hash, crc, mini: x.mini, version: deducir(titulo(f.name), texto).version || '', vence: '', creado: Date.now(), mod: Date.now(), pend: !!CON, paginas: t === 'pdf' ? x.tam?.length || 0 : 0, sinTexto: t === 'pdf' && !fallo && texto.trim().length < 20, fallo};
     delete y._n; await escribir(await ops(y, blob, tx));
-    delete d._n; Object.assign(d, y); textos.set(id, tx); pintar(); avisar('Versión reemplazada. Revisa los datos.', 'Ver datos', () => hojaDoc(d), 6000);
+    delete d._n; delete y.ocr; delete d.ocr; Object.assign(d, y); textos.set(id, tx); const im = porLeerTexto().filter(x => x === d); if (im.length) ocrPendientes(im, (t, _, fin) => fin && avisar(t)); pintar(); avisar('Versión reemplazada. Revisa los datos.', 'Ver datos', () => hojaDoc(d), 6000);
   } catch { avisar('No se pudo reemplazar. Se mantiene la versión anterior.'); }
 }
 
@@ -643,6 +713,8 @@ function vAjustes() {
     el('div.pila', {}, el('button.btn.pri', {onclick: () => empaquetar()}, 'Crear respaldo'), el('button.btn', {onclick: () => { destino = ''; $('#in-archivos').click(); }}, 'Abrir un respaldo o envío')),
     !CON && [el('h2', {}, 'Compartir áreas'), el('p.sec', {}, 'Crea un archivo solo con las áreas que elijas. Si después mandas otro, se actualiza lo que cambió y se retira lo que eliminaste.'), el('button.btn.todo', {onclick: () => hojaEnviar([])}, 'Enviar áreas a otra persona')],
     el('h2', {}, 'Áreas'), listaOrden('areas', areas, a => abierta(a) ? hojaArea(a) : ir('a/' + a.id)), el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => hojaArea(null)}, 'Agregar área'),
+    porLeerTexto().length > 0 && [el('h2', {}, 'Escaneados'), el('p.sec', {}, `Hay ${n_docs(porLeerTexto().length)} sin texto reconocido. Al leerlos se pueden encontrar por su contenido.`), (() => { const b = el('button.btn.todo', {onclick: () => { b.disabled = true; ocrPendientes(porLeerTexto(), (t, _, fin) => { if (t) b.textContent = t; if (fin) setTimeout(quieto, 1500); }); }}, 'Leer su texto'); return b; })()],
+    el('h2', {}, 'Documentos de terreno'), el('p.sec', {}, 'Los que cada equipo debe fotografiar antes de bajar.'), el('button.btn.todo', {onclick: hojaFormatos}, 'Editar la lista'),
     el('h2', {}, 'Tipos de documento'), el('p.sec', {}, 'Sus palabras clave deciden cómo se clasifica cada documento al cargarlo.'), listaOrden('cats', cats, hojaCat), el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => hojaCat(null)}, 'Agregar tipo')],
     el('h2', {}, 'Pantalla'), el('div.fila', {}, [['auto', 'Según el teléfono'], ['claro', 'Clara'], ['oscuro', 'Oscura']].map(([k, n]) => el('button.chip', {'aria-pressed': String(aj.tema === k), onclick: async () => { await ajustar('tema', k); ponerTema(); const y = scrollY; pintar(); scrollTo(0, y); }}, n)))].flat(9).filter(Boolean));
 }
@@ -739,15 +811,17 @@ class Hojas { // páginas con zoom de dos dedos y dibujo solo de lo visible
   fin() { this.obs.disconnect(); this.ro.disconnect(); clearTimeout(this.t); for (const i of [...this.vivas.keys()]) this.suelta(i); }
 }
 async function vDoc(id, pag) {
-  const d = docs.find(x => x.id === id); if (!d) return ir('', true);
+  const d = docs.find(x => x.id === id) || (suelto?.id === id ? suelto : null); if (!d) return ir(id?.startsWith('r-') ? 'terreno' : '', true);
   const limpiar = []; let vivo = true; cerrarVisor = () => { vivo = false; limpiar.forEach(f => f()); pantalla?.release?.().catch(() => {}); pantalla = null; };
   document.body.classList.add('visor');
   const sup = el('div.vb.sup', {}), cuerpo = el('div.rollo', {tabindex: 0}), inf = el('div.vb.inf', {}), v = el('div', {id: 'visor'}, sup, cuerpo, inf);
   const fav = el('button.ico.fav', {'aria-label': 'Dejar a mano', 'aria-pressed': String(d.fav), onclick: async () => { d.fav = !d.fav; fav.setAttribute('aria-pressed', String(d.fav)); await guardar(d); avisar(d.fav ? 'Quedó a mano en el inicio' : 'Ya no está a mano'); }}, ico('estrella'));
-  const normal = () => sup.replaceChildren(boton('atras', 'Volver', volver), el('h1', {}, d.titulo), fav, boton('mas', 'Datos y opciones', () => hojaDoc(d)));
+  const normal = () => sup.replaceChildren(boton('atras', 'Volver', volver), el('h1', {}, d.titulo), ...(d.suelto ? [el('button.btn.mini1', {onclick: () => entregar(new File([d.blob], nombreSeguro(d.titulo) + '.pdf', {type: 'application/pdf'}), true)}, 'Compartir')] : [fav, boton('mas', 'Datos y opciones', () => hojaDoc(d))]));
   normal(); inf.hidden = true; vista.append(v);
-  d.visto = Date.now(); guardar(d);
+  if (!d.suelto) { d.visto = Date.now(); delete d.nov; guardar(d); }
   navigator.wakeLock?.request('screen').then(l => vivo ? pantalla = l : l.release()).catch(() => {});
+  const barraLeer = faltaLeer(d) ? el('button.leer', {disabled: d.tipo === 'pdf' && d.paginas > 1, onclick: () => hojaLeido(d, () => barraLeer.remove())}, d.tipo === 'pdf' && d.paginas > 1 ? 'Llega al final para confirmar' : 'Leí y entendí') : null; if (barraLeer) inf.before(barraLeer);
+  const alFinal = () => { if (barraLeer) { barraLeer.disabled = false; barraLeer.textContent = 'Leí y entendí'; } };
   const blob = await leerArchivo(d); if (!vivo) return;
   const sinVista = m => { const x = el('div.texto', {}, el('h2', {style: {'margin-top': 0}}, m), el('p', {}, `Está guardado en el teléfono (${peso(d.tam)}). Ábrelo con la app que uses para este tipo de archivo.`), el('button.btn.pri.todo', {onclick: () => compartirDoc(d)}, 'Abrir con otra app')); cuerpo.replaceWith(x); inf.hidden = true; };
   try {
@@ -767,7 +841,7 @@ async function vDoc(id, pag) {
           for (const x of w) for (let k = s.indexOf(x); k >= 0; k = s.indexOf(x, k + x.length)) marcas.push(el('i', {style: {left: (m[4] + it.width * k / s.length) / b.width * 100 + '%', top: (m[5] - al * .95) / b.height * 100 + '%', width: it.width * x.length / s.length / b.width * 100 + '%', height: al * 1.2 / b.height * 100 + '%'}}));
         }
         return [c, ...marcas];
-      }, () => np.textContent = `${h.pag} de ${pdf.numPages}`);
+      }, () => { np.textContent = `${h.pag} de ${pdf.numPages}`; if (h.pag >= pdf.numPages) alFinal(); }); if (pdf.numPages < 2) alFinal(); cuerpo.addEventListener('scroll', () => { if (cuerpo.scrollTop + cuerpo.clientHeight > cuerpo.scrollHeight - 40) alFinal(); }, {passive: true});
       limpiar.push(() => h.fin());
       const np = el('button.pag', {'aria-label': 'Ir a una página', onclick: () => { const i = el('input', {type: 'number', inputmode: 'numeric', min: 1, max: pdf.numPages, value: h.pag}); const va = () => { cerrarHoja(); h.a(+i.value || 1); }; i.addEventListener('keydown', e => e.key === 'Enter' && va()); abrirHoja(el('h2', {}, 'Ir a la página'), el('label.c', {}, `De 1 a ${pdf.numPages}`, i), el('div.pila', {}, el('button.btn.pri', {onclick: va}, 'Ir'))); i.select(); }}, `1 de ${pdf.numPages}`);
       const pn = (tx?.paginas || []).map(norm);
@@ -778,7 +852,7 @@ async function vDoc(id, pag) {
         i.addEventListener('input', calc); i.addEventListener('keydown', e => { if (e.key === 'Enter') { i.blur(); mueve(0); } });
         sup.replaceChildren(boton('atras', 'Cerrar búsqueda', () => { w = []; h.redibuja(); normal(); }), i, cuenta, boton('sube', 'Anterior', () => mueve(-1)), boton('baja', 'Siguiente', () => mueve(1))); calc(); i.focus();
       };
-      inf.replaceChildren(boton('lupa', 'Buscar en este documento', () => d.sinTexto ? avisar('Es un PDF escaneado: no tiene texto para buscar') : abrirBusca()), np, el('div.fila', {style: {gap: 0}}, boton('menos', 'Alejar', () => h.zoom(h.z / 1.5)), boton('suma', 'Acercar', () => h.zoom(h.z * 1.5)))); inf.hidden = false;
+      inf.replaceChildren(boton('lupa', 'Buscar en este documento', () => d.sinTexto || d.suelto ? avisar('Es un PDF escaneado: no tiene texto para buscar') : abrirBusca()), np, el('div.fila', {style: {gap: 0}}, boton('menos', 'Alejar', () => h.zoom(h.z / 1.5)), boton('suma', 'Acercar', () => h.zoom(h.z * 1.5)))); inf.hidden = false;
       requestAnimationFrame(() => { h.medir(); if (pag > 1) h.a(pag); });
     } else if (d.tipo === 'img') {
       const u = URL.createObjectURL(blob); limpiar.push(() => URL.revokeObjectURL(u)); const im = el('img', {src: u, alt: d.titulo}); await im.decode(); if (!vivo) return;
@@ -806,7 +880,7 @@ async function vDoc(id, pag) {
 const CON = (() => { const c = window.CONEXION || {}, url = (c.url || '').trim().replace(/\/+$/, ''), clave = (c.clave || '').trim(); return url && clave ? {url, clave} : null; })();
 const claveSecreta = CON && (/^sb_secret_/.test(CON.clave) || (() => { try { return JSON.parse(atob(CON.clave.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } })());
 let ses = CON ? await leer('ajustes', 'sesion') || null : null, ultimoIntento = 0, renovando = null;
-for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube']) aj[k] = await leer('ajustes', k);
+for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida']) aj[k] = await leer('ajustes', k);
 const sinc = {va: false, texto: '', hecho: 0, total: 0, espera: null, error: ''};
 const puedeEditar = () => !CON || !!(ses?.perfil?.activo && ses.perfil.editor), esJef = () => !!ses?.perfil?.jefatura, esAdmin = () => !!(ses?.perfil?.activo && ses.perfil.admin);
 const guardarSes = () => escribir([['ajustes', ses, 'sesion']]);
@@ -842,7 +916,7 @@ async function borrarDelTelefono(todo) { // documentos que vinieron de la nube
   for (const c of await todos('docs')) if (todo || c.srvMod) await escribir(['docs', 'archivos', 'textos'].map(s => [s, null, c.id]));
   docs = todo ? [] : docs.filter(d => !d.srvMod); const ids = new Set(docs.map(d => d.id)); for (const k of textos.keys()) if (!ids.has(k)) textos.delete(k);
 }
-const META = {titulo: '', archivo: '', cat: 'otros', version: '', mina: '', lugar: '', vence: '', notas: '', paginas: 0, sinTexto: false, fallo: false, crc: 0, creado: 0};
+const META = {titulo: '', archivo: '', cat: 'otros', version: '', mina: '', lugar: '', vence: '', notas: '', paginas: 0, sinTexto: false, fallo: false, crc: 0, creado: 0, confirmar: false, ocr: false};
 const leerMeta = m => Object.fromEntries(Object.entries(META).map(([k, v]) => [k, typeof m?.[k] === typeof v ? m[k] : v]));
 const datosDe = f => { const m = leerMeta(f.meta); return {...m, titulo: m.titulo || titulo(m.archivo), tipo: tipo(m.archivo), area: f.area, hash: f.hash, tam: +f.tam || 0, srvMod: f.mod, srvArch: {archivo: f.archivo, indice: f.indice, hash: f.hash, area: f.area}, mod: Date.parse(f.mod) || 0, pend: false, nuevo: false}; };
 
@@ -856,6 +930,7 @@ async function sincronizar(manual) {
     const [pf] = await pedir('/rest/v1/perfiles?select=*&id=eq.' + ses.id), antes = JSON.stringify(ses.perfil);
     ses.perfil = pf || {...ses.perfil, activo: false}; await guardarSes(); repintar = JSON.stringify(ses.perfil) !== antes;
     if (!ses.perfil.activo) { await borrarDelTelefono(); repintar = true; return; }
+    await sincronizarTerreno();
     const [sa, st, sd] = await Promise.all([todasLasFilas('areas', 'orden,id'), todasLasFilas('tipos', 'orden,id'), todasLasFilas('documentos', 'id')]);
     // 1. retirar lo que ya no está publicado o ya no puede ver
     const vivos = new Set(sd.map(f => f.id));
@@ -879,21 +954,21 @@ async function sincronizar(manual) {
     const crudos = new Map((await todos('docs')).map(d => [d.id, d])), borr = new Set((aj.borrados || []).map(b => b.id)), bajar = [];
     for (const f of sd) {
       const c = crudos.get(f.id), a = area(f.area), d = docs.find(x => x.id === f.id); if (borr.has(f.id) || !a || !abierta(a) || c?.pend || c?.srvMod === f.mod) continue;
-      if (d && d.hash === f.hash && d.area === f.area) { Object.assign(d, datosDe(f)); delete d._n; await escribir(await ops(d)); cambios++; } else if (aj.sigo && (d || c || sigue(f.area))) bajar.push(f);
+      if (d && d.hash === f.hash && d.area === f.area) { if (d.srvArch?.indice !== f.indice) { try { const x = JSON.parse(await (await pedir('/storage/v1/object/authenticated/documentos/' + enSerie(f.indice), {blob: true})).text()), tx = {id: f.id, paginas: (x.paginas || []).map(String), medidas: x.medidas || textos.get(f.id)?.medidas || null}; await escribir(await ops(d, null, tx)); textos.set(f.id, tx); } catch (e) { console.warn(e); continue; } } Object.assign(d, datosDe(f)); delete d._n; await escribir(await ops(d)); cambios++; } else if (aj.sigo && (d || c || sigue(f.area))) bajar.push(f);
     }
     const bytes = bajar.reduce((a, f) => a + (+f.tam || 0), 0);
     if (bajar.length && bytes > 2e7 && !sinc.manual) { sinc.espera = {n: bajar.length, bytes}; return; }
-    sinc.total = bajar.length; navigator.storage?.persist?.(); let falla = null;
-    const uno = async () => { while (bajar.length && !falla) { const f = bajar.shift(); try { await bajarDoc(f); cambios++; } catch (e) { if (sinRed(e) || e.name === 'QuotaExceededError') falla = e; else { console.warn(e); sinc.fallidos = (sinc.fallidos || 0) + 1; } } sinc.hecho++; sinc.texto = `Descargando ${Math.min(sinc.hecho + 1, sinc.total)} de ${sinc.total}`; estadoSinc(); } };
+    sinc.total = bajar.length; sinc.areas = {}; for (const f of bajar) (sinc.areas[f.area] ??= {h: 0, t: 0}).t++; navigator.storage?.persist?.(); let falla = null;
+    const uno = async () => { while (bajar.length && !falla) { const f = bajar.shift(); try { await bajarDoc(f); cambios++; } catch (e) { if (sinRed(e) || e.name === 'QuotaExceededError') falla = e; else { console.warn(e); sinc.fallidos = (sinc.fallidos || 0) + 1; } } sinc.hecho++; sinc.areas[f.area].h++; sinc.texto = `Descargando ${Math.min(sinc.hecho + 1, sinc.total)} de ${sinc.total}`; estadoSinc(); } };
     sinc.fallidos = 0; sinc.texto = `Descargando 1 de ${sinc.total}`; if (sinc.total) estadoSinc(); await Promise.all([uno(), uno(), uno()]);
     if (falla) throw falla;
     if (sinc.fallidos) throw new ErrApi(`No se pudieron descargar ${n_docs(sinc.fallidos)}`);
-    await ajustar('sincronizado', Date.now()); if (sinc.manual) avisar(cambios ? 'Documentos al día' : 'Ya tenías todo al día');
+    if (aj.sigo) await ajustar('listas', areas.filter(a => sigue(a.id)).map(a => a.id)); await ajustar('sincronizado', Date.now()); if (sinc.manual) avisar(cambios ? 'Documentos al día' : 'Ya tenías todo al día');
   } catch (e) {
     console.warn(e); sinc.error = ses?.muerta ? '' : e.name === 'QuotaExceededError' ? 'El teléfono no tiene espacio para todos los documentos.' : sinRed(e) ? sinc.total ? 'Se cortó la conexión. Sigue donde quedó al volver a intentar.' : sinc.manual ? 'No hay conexión. Ves lo último que descargaste.' : '' : e instanceof ErrApi && !e.estado ? e.message : 'No se pudo actualizar. Ves lo último que descargaste.';
     if (sinc.manual) avisar(sinc.error || 'Vuelve a entrar para recibir cambios');
   } finally {
-    sinc.va = false; const v = ruta()[0];
+    sinc.va = false; sinc.areas = {}; const v = ruta()[0];
     if (repintar || (cambios && !hoja.open && !q && !['d', 'revisar', 'personas'].includes(v))) quieto(); else estadoSinc();
     primerosPasos();
   }
@@ -919,13 +994,14 @@ async function bajarDoc(f) {
   const {hash, blob} = await preparar(new Blob([b], {type: MIME[ext(n.archivo)] || 'application/octet-stream'}), n.archivo); if (hash !== f.hash) throw new Error('Archivo incompleto');
   const x = JSON.parse(await i.text()), prev = docs.find(d => d.id === f.id);
   const d = {id: f.id, fav: false, visto: 0, ...prev, ...n, mini: /^data:image\/jpeg;base64,[\w+/=]*$/.test(x.mini || '') ? x.mini : null}, tx = {id: f.id, paginas: (x.paginas || []).map(String), medidas: x.medidas || null}; delete d._n;
+  if (aj.listas?.includes(f.area)) d.nov = prev ? 'Actualizado' : 'Nuevo';
   await escribir(await ops(d, blob, tx)); docs = docs.filter(y => y.id !== d.id); docs.push(d); textos.set(d.id, tx);
 }
 
-const porPublicar = () => { const l = docs.filter(d => (d.pend || !d.srvMod) && !d.nuevo && d.area), n = l.length + (aj.borrados || []).length + areas.filter(a => a.pend).length + cats.filter(c => c.pend).length + (aj.borradosA || []).length + (aj.borradosT || []).length; return {l, n}; };
+const porPublicar = () => { const l = docs.filter(d => (d.pend || !d.srvMod) && !d.nuevo && d.area), n = l.length + (aj.borrados || []).length + areas.filter(a => a.pend).length + cats.filter(c => c.pend).length + (aj.borradosA || []).length + (aj.borradosT || []).length + ['contactos', 'formatos'].filter(k => aj.cfg?.[k]?.pend).length; return {l, n}; };
 function hojaPublicar() {
   const {l, n} = porPublicar(), b = aj.borrados || [], otros = n - l.length - b.length, lista = (t, x) => x.length > 0 && [el('h3', {}, t), el('ul.res', {}, x.slice(0, 15).map(d => el('li', {}, d.titulo, d.area && el('span.sec', {}, ' ' + area(d.area)?.nombre))), x.length > 15 && el('li.sec', {}, `y ${x.length - 15} más`))];
-  abrirHoja(el('h2', {}, 'Publicar cambios'), el('p.sec', {}, 'Los verán las personas con acceso a cada área la próxima vez que abran la app con internet.'), lista('Nuevos o modificados', l), lista('Se retiran', b), otros > 0 && el('p', {}, `También ${otros} cambio${otros > 1 ? 's' : ''} en áreas o tipos de documento.`),
+  abrirHoja(el('h2', {}, 'Publicar cambios'), el('p.sec', {}, 'Los verán las personas con acceso a cada área la próxima vez que abran la app con internet.'), lista('Nuevos o modificados', l), lista('Se retiran', b), otros > 0 && el('p', {}, `También ${otros} cambio${otros > 1 ? 's' : ''} en áreas, contactos o listas.`),
     el('div.pila', {}, el('button.btn.pri', {onclick: publicar}, 'Publicar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
 async function publicar() {
@@ -939,19 +1015,23 @@ async function publicar() {
     const intento = async (nombre, fn) => { try { await fn(); return true; } catch (e) { if (sinRed(e) || ses.muerta) throw e; console.warn(e); malos.push(`${nombre}: ${motivo(e)}`); return false; } };
     for (const a of areas.filter(a => a.pend)) await intento(a.nombre, async () => { await subirFila('areas', {id: a.id, nombre: a.nombre, color: a.color, orden: a.orden, restringida: !!a.restringida}); a.pend = false; a.srv = true; await escribir([['areas', a]]); });
     for (const c of cats.filter(c => c.pend)) await intento(c.nombre, async () => { await subirFila('tipos', {id: c.id, nombre: c.nombre, claves: c.claves || '', area: c.area || '', orden: c.orden}); c.pend = false; c.srv = true; await escribir([['cats', c]]); });
+    for (const k of ['contactos', 'formatos']) if (aj.cfg?.[k]?.pend) await intento(k === 'contactos' ? 'Contactos y radio' : 'Documentos de terreno', async () => { await subirFila('config', {id: k, valor: aj.cfg[k].valor}); aj.cfg[k].pend = false; await ajustar('cfg', aj.cfg); });
     for (const [i, d] of l.entries()) {
       que.textContent = `${i + 1} de ${l.length}: ${d.titulo}`; barra.value = i;
       await intento(d.titulo, async () => {
         let s = d.srvArch, viejo = null;
-        if (!s || s.hash !== d.hash || s.area !== d.area) {
+        const soloIndice = s && s.hash === d.hash && s.area === d.area;
+        if (!soloIndice || d.reindice) {
+          const indice = () => new Blob([JSON.stringify({paginas: t?.paginas || [], medidas: t?.medidas || null, mini: d.mini || null})]);
           const blob = await leerArchivo(d); if (blob.size > 52428800) throw new ErrApi('pesa más de 50 MB');
           const base = `${d.area}/${d.id}/${uid()}`, e = ext(d.archivo).replace(/[^a-z0-9]/g, ''), t = textos.get(d.id), n = {archivo: base + (e ? '.' + e : ''), indice: base + '.json', hash: d.hash, area: d.area};
           const subir = (r, b, tipo) => pedir('/storage/v1/object/documentos/' + enSerie(r), {metodo: 'POST', cuerpo: b, cab: {'Content-Type': tipo}});
-          await subir(n.archivo, blob, blob.type || 'application/octet-stream'); await subir(n.indice, new Blob([JSON.stringify({paginas: t?.paginas || [], medidas: t?.medidas || null, mini: d.mini || null})]), 'application/json'); viejo = s; s = n;
+          if (soloIndice) { n.archivo = s.archivo; await subir(n.indice, indice(), 'application/json'); viejo = {indice: s.indice}; s = n; }
+          else { await subir(n.archivo, blob, blob.type || 'application/octet-stream'); await subir(n.indice, indice(), 'application/json'); viejo = s; s = n; }
         }
         let f; try { [f] = await subirFila('documentos', {id: d.id, area: d.area, hash: d.hash, tam: d.tam, archivo: s.archivo, indice: s.indice, meta: Object.fromEntries(Object.keys(META).map(k => [k, d[k] ?? META[k]]))}); }
-        catch (e) { if (s !== d.srvArch) await borrarArch([s.archivo, s.indice]); throw e; }
-        Object.assign(d, {srvMod: f.mod, srvArch: s, pend: false}); await guardar(d); if (viejo) await borrarArch([viejo.archivo, viejo.indice]);
+        catch (e) { if (s !== d.srvArch) await borrarArch(soloIndice ? [s.indice] : [s.archivo, s.indice]); throw e; }
+        Object.assign(d, {srvMod: f.mod, srvArch: s, pend: false}); delete d.reindice; await guardar(d); if (viejo) await borrarArch([viejo.archivo, viejo.indice].filter(Boolean));
       });
     }
     for (const b of [...(aj.borrados || [])]) if (await intento(b.titulo, async () => { await pedir('/rest/v1/documentos?id=eq.' + encodeURIComponent(b.id), {metodo: 'DELETE'}); await borrarArch(b.rutas); })) await ajustar('borrados', aj.borrados.filter(x => x !== b));
@@ -964,19 +1044,25 @@ async function publicar() {
 
 /* estado de la conexión en pantalla */
 const cuando = t => { const d = new Date(t), h = d.toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit', hour12: false}); return d.toDateString() === new Date().toDateString() ? 'hoy a las ' + h : `el ${d.toLocaleDateString('es-CL')} a las ${h}`; };
-const lineaSinc = () => { const n = el('div.sinc', {'aria-live': 'polite'}); llenarSinc(n); return n; };
+const lineaSinc = modo => { const n = el('div.sinc', {'aria-live': modo === 'botones' ? null : 'polite', 'data-modo': modo}); llenarSinc(n); return n; };
 function llenarSinc(n) {
   const p = puedeEditar() ? porPublicar().n : 0;
+  const m = n.dataset.modo, al = el('p.estado.sec', {}, sinc.va ? sinc.texto : aj.sincronizado ? 'Actualizado ' + cuando(aj.sincronizado) : 'Aún no se descargan documentos');
+  if (m === 'texto') return n.replaceChildren(al);
   n.replaceChildren(...[
-    sinc.va ? el('div.estado', {}, el('span', {}, sinc.texto), sinc.total > 0 && el('progress', {max: sinc.total, value: sinc.hecho}))
+    sinc.va ? m !== 'botones' && el('div.estado', {}, el('span', {}, sinc.texto), sinc.total > 0 && el('progress', {max: sinc.total, value: sinc.hecho}))
       : ses?.muerta ? el('button.linea.mal', {onclick: () => { ses.salir = true; pintar(); }}, 'Vuelve a entrar para recibir cambios', ico('sigue'))
       : sinc.espera ? el('button.linea', {onclick: () => sincronizar(true)}, `Descargar ${n_docs(sinc.espera.n)} (${peso(sinc.espera.bytes)})`, ico('baja'))
       : sinc.error ? el('button.linea', {onclick: () => sincronizar(true)}, el('span', {}, sinc.error, el('span.sec', {style: {display: 'block', 'font-weight': 400}}, 'Toca para reintentar')))
-      : el('p.estado.sec', {}, aj.sincronizado ? 'Actualizado ' + cuando(aj.sincronizado) : 'Aún no se descargan documentos'),
+      : m !== 'botones' && al,
     p > 0 && el('button.linea.pub', {onclick: hojaPublicar}, `Publicar ${p} cambio${p > 1 ? 's' : ''}`, ico('sigue'))
   ].filter(Boolean));
 }
-const estadoSinc = () => document.querySelectorAll('.sinc').forEach(llenarSinc);
+const estadoSinc = () => {
+  document.querySelectorAll('.sinc').forEach(llenarSinc); document.body.classList.toggle('sincronizando', sinc.va);
+  const t = $('.traza'); if (t) { t.classList.toggle('corre', sinc.va && !sinc.total); t.style.setProperty('--p', sinc.va && sinc.total ? Math.round(100 * sinc.hecho / sinc.total) : 100); }
+  for (const b of document.querySelectorAll('.sep')) { const x = sinc.areas?.[b.dataset.area]; b.classList.toggle('bajando', !!x); if (x) { b.style.setProperty('--p', 100 * x.h / x.t + '%'); b.querySelector('.pie').replaceChildren(`Descargando ${x.h} de ${x.t}`); } }
+};
 
 /* cuentas */
 function sinAcceso() { // devuelve la pantalla a mostrar cuando no puede entrar
@@ -993,10 +1079,10 @@ function vEntrar() {
 }
 async function entrar(correo, pass) {
   const j = await auth('token?grant_type=password', {email: correo, password: pass}), previo = await leer('ajustes', 'ultimo');
-  if (previo && previo !== j.user.id) { await borrarDelTelefono(true); await ajustar('sigo', undefined); await ajustar('nube', undefined); } // otra persona en el mismo teléfono
+  if (previo && previo !== j.user.id) { await borrarDelTelefono(true); await ajustar('sigo', undefined); await ajustar('nube', undefined); await ajustar('listas', undefined); await ajustar('leidas', undefined); await ajustar('porEnviar', undefined); } // otra persona en el mismo teléfono
   ses = {...tomar(j), id: j.user.id, correo: j.user.email, perfil: null};
   const [pf] = await pedir('/rest/v1/perfiles?select=*&id=eq.' + ses.id); ses.perfil = pf || {activo: false};
-  await ajustar('ultimo', ses.id); await guardarSes(); history.replaceState(history.state, '', '#'); pintar(); sincronizar();
+  await ajustar('ultimo', ses.id); await guardarSes(); salidas = await misSalidas(); history.replaceState(history.state, '', '#'); pintar(); sincronizar();
 }
 function vEspera() {
   vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Tu acceso no está activo'), el('p', {style: {'margin-top': '12px'}}, `Pide a quien administra la carpeta que active tu cuenta: ${ses.correo}`),
@@ -1004,9 +1090,9 @@ function vEspera() {
 }
 async function salir() {
   const t = ses?.acceso; if (t && navigator.onLine) auth('logout?scope=local', undefined, 'POST', t).catch(() => {});
-  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube']]); aj.sincronizado = 0; aj.sigo = aj.nube = undefined; q = ''; cerrarHoja(); pintar();
+  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube'], ['ajustes', null, 'listas'], ['ajustes', null, 'leidas'], ['ajustes', null, 'porEnviar']]); aj.sincronizado = 0; aj.sigo = aj.nube = aj.listas = aj.leidas = aj.porEnviar = undefined; q = ''; cerrarHoja(); pintar();
 }
-function hojaSalir() { const p = puedeEditar() ? porPublicar().n : 0; abrirHoja(el('h2', {}, 'Cerrar sesión'), el('p', {}, 'Se borran de este teléfono los documentos descargados. Para verlos de nuevo tendrás que entrar con internet.'), p > 0 && el('p.mal', {}, `Tienes ${p} cambio${p > 1 ? 's' : ''} sin publicar.`), el('div.pila', {}, el('button.btn.mal', {onclick: salir}, 'Cerrar sesión'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); }
+function hojaSalir() { const p = puedeEditar() ? porPublicar().n : 0; abrirHoja(el('h2', {}, 'Cerrar sesión'), el('p', {}, 'Se borran de este teléfono los documentos descargados. Para verlos de nuevo tendrás que entrar con internet.'), p > 0 && el('p.mal', {}, `Tienes ${p} cambio${p > 1 ? 's' : ''} sin publicar.`), sinEnviar() > 0 && el('p.mal', {}, 'Tienes documentos de terreno sin enviar. Envíalos antes de cerrar sesión.'), el('div.pila', {}, el('button.btn.mal', {onclick: salir}, 'Cerrar sesión'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); }
 function hojaMiClave(primera) {
   const x = el('input', {type: 'password', autocomplete: 'new-password'}), y = el('input', {type: 'password', autocomplete: 'new-password'}), m = el('p.mal', {role: 'alert'}), b = el('button.btn.pri', {type: 'submit'}, 'Guardar contraseña');
   abrirHoja(el('h2', {}, primera ? 'Crea tu propia contraseña' : 'Cambiar contraseña'), primera && el('p.sec', {}, 'Reemplaza la que te entregaron.'), el('form', {onsubmit: async e => { e.preventDefault();
@@ -1028,6 +1114,196 @@ async function vPersonas() {
   pinta();
 }
 
+/* ---------- listas compartidas: contactos y documentos de terreno ---------- */
+const CFG_BASE = {contactos: [], formatos: [{id: 'aro', nombre: 'ARO', obligatorio: true}, {id: 'manos', nombre: 'Check list de manos', obligatorio: true}, {id: 'fatiga', nombre: 'Fatiga y somnolencia', obligatorio: true}]};
+const cfg = k => aj.cfg?.[k]?.valor || CFG_BASE[k];
+const guardarCfg = (k, valor) => ajustar('cfg', {...aj.cfg, [k]: {...aj.cfg?.[k], valor, pend: !!CON}});
+const supervisa = () => !CON || !!(ses?.perfil?.activo && (ses.perfil.editor || ses.perfil.jefatura || ses.perfil.admin));
+const nombreSeguro = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/[. ]+$/, '').slice(0, 110) || 'Documento';
+const faltaTabla = e => e instanceof ErrApi && (e.estado === 404 || /schema cache|does not exist|Bucket not found/i.test(e.message));
+let sinTablas = false; // falta ejecutar la actualización 1.5 en Supabase
+
+async function sincronizarTerreno() { // contactos, listas, lecturas y registros; nunca detiene la descarga de documentos
+  try {
+    const c = {...aj.cfg}; let cambio = false;
+    for (const f of await pedir('/rest/v1/config?select=*')) if (!c[f.id]?.pend && c[f.id]?.mod !== f.mod && Array.isArray(f.valor)) { c[f.id] = {valor: f.valor, mod: f.mod}; cambio = true; }
+    if (cambio) { await ajustar('cfg', c); if (['', 'contactos', 'terreno'].includes(ruta()[0]) && !hoja.open && !q) quieto(); }
+    for (const x of [...(aj.porEnviar || [])]) { await pedir('/rest/v1/lecturas', {metodo: 'POST', json: x, cab: {Prefer: 'resolution=ignore-duplicates,return=minimal'}}).catch(e => { if (sinRed(e) || faltaTabla(e)) throw e; console.warn(e); }); await ajustar('porEnviar', aj.porEnviar.filter(y => y !== x)); }
+    const mias = await pedir(`/rest/v1/lecturas?select=doc,hash&usuario=eq.${ses.id}`); await ajustar('leidas', [...new Set([...mias.map(x => x.doc + ':' + x.hash), ...(aj.porEnviar || []).map(x => x.doc + ':' + x.hash)])]);
+    sinTablas = false; const n = await enviarSalidas(); if (n) { avisar(`Documentos de terreno enviados: ${n}`); if (['', 'terreno', 'salida'].includes(ruta()[0]) && !hoja.open && !q) quieto(); }
+  } catch (e) { if (faltaTabla(e)) sinTablas = true; else if (sinRed(e) || ses?.muerta) throw e; else console.warn(e); }
+}
+
+/* contactos y radio */
+const GRUPOS = ['Emergencia', 'Radio', 'Contactos'];
+function vContactos() {
+  const l = cfg('contactos');
+  vista.append(el('div.banda', {}, cabecera('Radio y contactos')), ...(l.length ? GRUPOS.map(g => [g, l.filter(x => x.grupo === g)]).filter(x => x[1].length).flatMap(([g, x]) => [el('h2', {}, g), el('ul.contactos', {}, x.map(c => el('li', {}, el(puedeEditar() ? 'button.t' : 'div.t', {onclick: puedeEditar() ? () => hojaContacto(c) : null}, el('b', {}, c.nombre), c.detalle && el('span.sec', {}, c.detalle)), c.canal && el('span.canal', {}, c.canal), c.telefono && el('a.llama', {href: 'tel:' + c.telefono.replace(/[^\d+*#]/g, ''), 'aria-label': `Llamar a ${c.nombre}, ${c.telefono}`}, ico('telefono'), c.telefono))))])
+    : [el('div.vacio', {}, el('h2', {}, 'Aún no hay contactos'), el('p', {}, puedeEditar() ? 'Agrega canales de radio, números de emergencia y teléfonos del equipo. Quedan disponibles sin señal.' : 'Cuando se publiquen aparecerán aquí, también sin señal.'))]));
+  if (puedeEditar()) vista.append(el('button.btn.pri.todo', {style: {'margin-top': '20px'}, onclick: () => hojaContacto(null)}, 'Agregar contacto o canal'), CON && lineaSinc('botones'));
+}
+function hojaContacto(c) {
+  const v = c || {grupo: 'Radio'}, f = {}, campo = (k, n, at = {}) => el('label.c', {}, n, f[k] = el('input', {type: 'text', value: v[k] || '', autocomplete: 'off', ...at}));
+  const g = el('select', {}, GRUPOS.map(x => el('option', {value: x, selected: x === v.grupo}, x))), guarda = async l => { await guardarCfg('contactos', l); cerrarHoja(); quieto(); };
+  abrirHoja(el('h2', {}, c ? 'Editar contacto' : 'Contacto o canal nuevo'), el('label.c', {}, 'Grupo', g), campo('nombre', 'Nombre', {placeholder: 'Central de emergencia, Jefe de turno…'}), campo('detalle', 'Detalle', {placeholder: 'Cargo, sector u horario'}), el('div.dos', {}, campo('canal', 'Canal o frecuencia'), campo('telefono', 'Teléfono', {type: 'tel', inputmode: 'tel'})),
+    el('div.pila', {}, el('button.btn.pri', {onclick: () => { const n = {id: v.id || uid(), grupo: g.value}; for (const k in f) n[k] = f[k].value.trim(); if (!n.nombre) return f.nombre.focus(); const l = cfg('contactos'); guarda(c ? l.map(x => x === c ? n : x) : [...l, n]); }}, 'Guardar contacto'), c && el('button.btn.mal', {onclick: () => guarda(cfg('contactos').filter(x => x !== c))}, 'Eliminar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+function hojaFormatos() {
+  const l = cfg('formatos').map(x => ({...x})), caja = el('div', {}), pinta = () => caja.replaceChildren(...l.map((f, i) => { const n = el('input.campo', {value: f.nombre, 'aria-label': 'Nombre del documento', oninput: () => f.nombre = n.value}), o = el('input', {type: 'checkbox', checked: f.obligatorio, onchange: () => f.obligatorio = o.checked}); return el('div.formato', {}, n, el('label', {}, o, 'Obligatorio'), boton('cerrar', 'Quitar ' + f.nombre, () => { l.splice(i, 1); pinta(); })); }));
+  pinta(); abrirHoja(el('h2', {}, 'Documentos de terreno'), el('p.sec', {}, 'Cada equipo verá esta lista al iniciar una salida.'), caja, el('button.btn.todo', {style: {'margin-top': '12px'}, onclick: () => { l.push({id: uid(), nombre: '', obligatorio: true}); pinta(); caja.lastChild.querySelector('input').focus(); }}, 'Agregar documento'),
+    el('div.pila', {}, el('button.btn.pri', {onclick: async () => { const x = l.map(f => ({...f, nombre: f.nombre.trim()})).filter(f => f.nombre); await guardarCfg('formatos', x); cerrarHoja(); quieto(); avisar(CON ? 'Lista guardada. Publícala para que la reciban todos.' : 'Lista guardada'); }}, 'Guardar lista'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+
+/* ---------- Leí y entendí ---------- */
+const faltaLeer = d => !!(CON && d.confirmar && d.srvMod && !d.nuevo && !d.suelto && !aj.leidas?.includes(d.id + ':' + d.hash));
+const porConfirmar = () => docs.filter(faltaLeer);
+function vPorLeer() { const l = porConfirmar(); vista.append(el('div.banda', {}, cabecera('Por leer')), l.length ? el('p.sec', {}, 'Abre cada uno, llega al final y confirma. Sirve también sin señal: se envía cuando vuelva.') : el('p', {}, 'Estás al día: no tienes lecturas pendientes.'), el('ul.docs', {}, l.map(d => filaDoc(d, null, true)))); }
+function hojaLeido(d, listo) {
+  const n = el('input', {type: 'text', autocomplete: 'name', value: ses.perfil.nombre || ''}), m = el('p.mal', {role: 'alert'}), ck = el('input', {type: 'checkbox'});
+  abrirHoja(el('h2', {}, 'Confirmar lectura'), el('p', {}, d.titulo, d.version && el('span.sec', {}, ` Rev. ${d.version}`)), el('label.op', {}, ck, 'Leí y entendí este documento'), el('label.c', {}, 'Tu nombre', n), m,
+    el('div.pila', {}, el('button.btn.pri', {onclick: async () => { if (!ck.checked) { m.textContent = 'Marca la casilla para confirmar.'; return; } if (n.value.trim().length < 3) { m.textContent = 'Escribe tu nombre.'; return n.focus(); }
+      await ajustar('porEnviar', [...(aj.porEnviar || []), {doc: d.id, hash: d.hash, titulo: d.titulo, version: d.version || '', area: d.area, nombre: n.value.trim(), leido: new Date().toISOString()}]); await ajustar('leidas', [...(aj.leidas || []), d.id + ':' + d.hash]);
+      cerrarHoja(); listo?.(); avisar(navigator.onLine ? 'Lectura confirmada' : 'Lectura confirmada. Se enviará al tener internet.'); sincronizar(); }}, 'Confirmar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+async function vLecturas(id) {
+  const d = docs.find(x => x.id === id); if (!d || !puedeEditar()) return ir('', true);
+  const c = el('div', {}, el('p.sec', {}, 'Cargando…')); vista.append(el('div.banda', {}, cabecera('Quién lo leyó')), el('p', {}, d.titulo, d.version && el('span.sec', {}, ` Rev. ${d.version}`)), c);
+  try {
+    const l = await pedir('/rest/v1/rpc/lecturas_de', {metodo: 'POST', json: {p_doc: id}}), si = l.filter(x => x.leido), no = l.filter(x => !x.leido), f = t => new Date(t).toLocaleString('es-CL', {dateStyle: 'short', timeStyle: 'short'});
+    c.replaceChildren(el('div.avance', {}, el('b', {}, `${si.length} de ${l.length}`), ' confirmaron', el('progress', {max: l.length || 1, value: si.length})), ...(no.length ? [el('h2', {}, `Faltan (${no.length})`), el('ul.res', {}, no.map(x => el('li', {}, x.nombre)))] : []), ...(si.length ? [el('h2', {}, `Confirmaron (${si.length})`), el('ul.res', {}, si.map(x => el('li', {}, x.nombre, el('span.sec', {}, ' ' + f(x.leido)))))] : []),
+      el('div.pila', {}, no.length > 0 && el('button.btn', {onclick: () => navigator.clipboard.writeText(`Falta confirmar la lectura de «${d.titulo}»${d.version ? ' Rev. ' + d.version : ''}:\n${no.map(x => '- ' + x.nombre).join('\n')}`).then(() => avisar('Copiado: pégalo en WhatsApp'), () => avisar('No se pudo copiar'))}, 'Copiar pendientes'), el('button.btn', {onclick: () => { const q1 = s => '"' + String(s).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"'; entregar(new File(['\ufeff' + [['Documento', 'Revisión', 'Persona', 'Estado', 'Fecha y hora'], ...l.map(x => [d.titulo, d.version || '', x.nombre, x.leido ? 'Leyó y entendió' : 'Pendiente', x.leido ? f(x.leido) : ''])].map(x => x.map(q1).join(';')).join('\r\n')], `Lecturas ${nombreSeguro(d.titulo)}.csv`, {type: 'text/csv'})); }}, 'Descargar para Excel')));
+  } catch (e) { console.warn(e); c.replaceChildren(el('p.mal', {}, faltaTabla(e) ? 'Falta ejecutar supabase_v1.5.sql en Supabase.' : 'No se pudo cargar. Revisa tu internet y vuelve a abrir esta pantalla.')); }
+}
+
+/* ---------- salidas a terreno: fotos de papeles a PDF ---------- */
+const misSalidas = async () => (await todos('salidas')).filter(s => !s.por || s.por === ses?.id); // cada persona ve las suyas
+let salidas = await misSalidas(), suelto = null, destinoFoto = null;
+const guardarSalida = s => escribir([['salidas', s]]);
+const conPaginas = s => s.docs.filter(d => d.pags.length);
+const sinEnviar = () => CON ? salidas.reduce((n, s) => n + conPaginas(s).filter(d => !d.subido).length, 0) : 0;
+const faltan = s => s.docs.filter(d => d.obligatorio && !d.pags.length && !d.subido);
+const pieDe = (s, d) => [d.formato, fecha(s.fecha), s.turno && 'Turno ' + s.turno, area(s.area)?.nombre || s.areaNombre, s.lugar, s.personas].filter(Boolean).join('  |  ').slice(0, 170);
+const tituloDe = (s, d) => `${d.formato} ${fecha(s.fecha)}${s.lugar ? ' ' + s.lugar : ''}`;
+async function pdfDe(s, d) { const {hacerPdf} = await import('./escaner.js'), pags = []; for (const p of d.pags) { const b = await leer('fotos', p.id); if (!b) throw new Error('Falta una página'); pags.push({blob: b, w: p.w, h: p.h}); } return hacerPdf(pags, pieDe(s, d), tituloDe(s, d)); }
+function abrirSuelto(blob, t) { suelto = {id: 'r-' + uid(), suelto: true, titulo: t, tipo: 'pdf', archivo: t + '.pdf', tam: blob.size, blob, paginas: 0}; ir('d/' + suelto.id); }
+
+function tarjetaTerreno() { // en el inicio: lo de hoy o lo que quedó sin enviar
+  const h = salidas.filter(s => s.fecha === hoy()), s = h.find(s => faltan(s).length || conPaginas(s).some(d => CON && !d.subido)) || h[0], n = sinEnviar();
+  if (!s) return el('a.terreno', {href: n ? '#terreno' : '#terreno/nueva'}, ico('camara'), el('span', {}, el('b', {}, n ? `${n} documento${n > 1 ? 's' : ''} de terreno sin enviar` : '¿Bajan hoy a terreno?'), el('span', {}, n ? 'Toca para revisarlos' : 'Fotografía ARO y check list antes de salir')), ico('sigue'));
+  const t = s.docs.length, k = s.docs.filter(d => d.pags.length || d.subido).length, f = faltan(s).length;
+  return el('a.terreno', {href: '#salida/' + s.id}, anillo(k, t), el('span', {}, el('b', {}, s.lugar || area(s.area)?.nombre || 'Salida de hoy'), el('span', {}, f ? `Falta${f > 1 ? 'n' : ''}: ${faltan(s).map(d => d.formato).join(', ')}` : !CON || conPaginas(s).every(d => d.subido) ? 'Documentos completos' : 'Listo para enviar')), ico('sigue'));
+}
+function anillo(k, t) { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 44 44'); for (const c of ['b', 'a']) { const o = document.createElementNS(NS, 'circle'); o.setAttribute('cx', 22); o.setAttribute('cy', 22); o.setAttribute('r', 19); o.setAttribute('pathLength', 100); if (c === 'a') { o.setAttribute('class', 'a'); o.style.strokeDasharray = `${100 * k / (t || 1)} 200`; } s.append(o); } return el('span.anillo', {role: 'img', 'aria-label': `${k} de ${t}`}, s, el('b', {}, `${k}/${t}`)); }
+const filaSalida = s => el('li', {}, el('a', {href: '#salida/' + s.id}, anillo(s.docs.filter(d => d.pags.length || d.subido).length, s.docs.length), el('span', {}, el('span.tit', {}, s.lugar || area(s.area)?.nombre || s.areaNombre), el('span.datos', {}, el('span', {}, fecha(s.fecha)), s.turno && el('span', {}, 'Turno ' + s.turno), el('span', {}, area(s.area)?.nombre || s.areaNombre), CON && conPaginas(s).some(d => !d.subido) && el('span.nov', {}, 'Sin enviar')))));
+function vTerreno() {
+  const l = [...salidas].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado - a.creado);
+  vista.append(el('div.banda', {}, el('div.cab', {style: {'margin-left': 0}}, el('h1', {}, 'Terreno'))), el('button.btn.pri.todo', {onclick: hojaSalida}, ico('camara'), 'Nueva salida a terreno'),
+    CON && sinTablas && el('p.mal', {style: {'margin-top': '14px'}}, 'Las fotos se guardan en el teléfono, pero todavía no se pueden enviar: falta actualizar la base de datos (supabase_v1.5.sql).'),
+    CON && supervisa() && el('a.linea', {href: '#registros'}, 'Registros de todo el equipo', ico('sigue')), el('h2', {}, 'Mis salidas'), l.length ? el('ul.docs', {}, l.map(filaSalida)) : el('p.sec', {}, 'Aquí quedan las salidas que registres desde este teléfono.'));
+  if (ruta()[1] === 'nueva') { history.replaceState(history.state, '', '#terreno'); setTimeout(() => !hoja.open && hojaSalida(), 350); }
+}
+function hojaSalida(s) {
+  const nueva = !s?.id, u = aj.ultimaSalida || {}, v = nueva ? {fecha: hoy(), turno: new Date().getHours() >= 19 || new Date().getHours() < 6 ? 'noche' : 'día', area: u.area || '', lugar: '', personas: u.personas || ''} : s, m = el('p.mal', {role: 'alert'});
+  const f = el('input', {type: 'date', value: v.fecha, max: hoy()}), t = el('select', {}, ['día', 'noche'].map(x => el('option', {value: x, selected: x === v.turno}, x === 'día' ? 'Día' : 'Noche'))), a = el('select', {}, opArea(v.area)), lu = el('input', {type: 'text', value: v.lugar, placeholder: 'Nivel 240, XC-12', autocomplete: 'off'}), p = el('textarea', {rows: 2, placeholder: 'Quienes bajan'}); p.value = v.personas;
+  abrirHoja(el('h2', {}, nueva ? 'Salida a terreno' : 'Editar salida'), el('div.dos', {}, el('label.c', {}, 'Fecha', f), el('label.c', {}, 'Turno', t)), el('label.c', {}, 'Área', a), el('label.c', {}, 'Labor o sector', lu), el('label.c', {}, 'Equipo', p), m,
+    el('div.pila', {}, el('button.btn.pri', {onclick: async () => {
+      if (!a.value) { m.textContent = 'Elige el área.'; return; } if (!f.value) { m.textContent = 'Pon la fecha.'; return; }
+      const x = nueva ? {id: uid(), por: ses?.id, creado: Date.now(), docs: cfg('formatos').map(k => ({id: uid(), formato: k.nombre, obligatorio: !!k.obligatorio, pags: []}))} : s; Object.assign(x, {fecha: f.value, turno: t.value, area: a.value, areaNombre: area(a.value)?.nombre, lugar: lu.value.trim(), personas: p.value.trim()});
+      if (nueva) salidas.push(x); await guardarSalida(x); await ajustar('ultimaSalida', {area: x.area, personas: x.personas}); navigator.storage?.persist?.(); cerrarHoja(); nueva ? ir('salida/' + x.id) : quieto(); }}, nueva ? 'Empezar' : 'Guardar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+function vSalida(id) {
+  const s = salidas.find(x => x.id === id); if (!s) return ir('terreno', true);
+  const enviado = s.docs.some(d => d.subido), pend = conPaginas(s).filter(d => !d.subido);
+  vista.append(el('div.banda', {style: tono(area(s.area))}, cabecera(s.lugar || area(s.area)?.nombre || s.areaNombre, boton('mas', 'Opciones de la salida', () => abrirHoja(el('h2', {}, 'Opciones de la salida'), el('div.pila', {}, !enviado && el('button.btn', {onclick: () => hojaSalida(s)}, 'Editar datos'), el('button.btn.mal', {onclick: async () => { for (const d of s.docs) for (const p of d.pags) await escribir([['fotos', null, p.id]]); salidas = salidas.filter(x => x !== s); await escribir([['salidas', null, s.id]]); cerrarHoja(); volver(); avisar('Salida eliminada de este teléfono'); }}, enviado ? 'Quitar de este teléfono' : 'Eliminar salida'), pend.length > 0 && CON && el('p.sec', {}, 'Tiene documentos sin enviar: si la eliminas se pierden.'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))))),
+      el('p', {}, `${fecha(s.fecha)}, turno ${s.turno}. ${area(s.area)?.nombre || s.areaNombre}`), s.personas && el('p', {}, s.personas)),
+    el('ul.papeles', {}, s.docs.map(d => el('li' + (d.pags.length || d.subido ? '.ok' : ''), {}, el('button', {onclick: () => d.pags.length || d.subido ? hojaPapel(s, d) : fotografiar(s, d)}, d.pags[0]?.mini ? el('img', {src: d.pags[0].mini, alt: ''}) : el('span.hueco', {}, ico(d.subido ? 'listo' : 'camara')), el('span', {}, el('b', {}, d.formato), el('span.sec', {}, d.subido ? `Enviado, ${d.n || d.pags.length} página${(d.n || d.pags.length) > 1 ? 's' : ''}` : d.pags.length ? `${d.pags.length} página${d.pags.length > 1 ? 's' : ''}` : d.obligatorio ? 'Toca para fotografiar' : 'Opcional')), ico(d.pags.length || d.subido ? 'listo' : 'sigue'))))),
+    el('button.btn.todo', {onclick: () => { const n = el('input', {type: 'text', placeholder: 'Permiso de trabajo, charla…', autocomplete: 'off'}); abrirHoja(el('h2', {}, 'Otro documento'), el('label.c', {}, 'Nombre', n), el('div.pila', {}, el('button.btn.pri', {onclick: async () => { if (!n.value.trim()) return n.focus(); const d = {id: uid(), formato: n.value.trim(), obligatorio: false, pags: []}; s.docs.push(d); await guardarSalida(s); cerrarHoja(); quieto(); hojaPapel(s, d); }}, 'Agregar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); n.focus(); }}, 'Agregar otro documento'),
+    pend.length > 0 && CON && el('button.btn.pri.todo.enviar', {onclick: () => enviar(s)}, `Enviar ${pend.length} documento${pend.length > 1 ? 's' : ''}`), s.enviar && pend.length > 0 && el('p.sec', {style: {'margin-top': '10px'}}, 'Se enviarán solos al tener internet.'));
+}
+const fotografiar = (s, d, galeria) => { destinoFoto = {s, d}; cerrarHoja(); $(galeria ? '#in-galeria' : '#in-papel').click(); };
+function hojaPapel(s, d) {
+  const ver = async () => { try { const b = d.pags.length ? await pdfDe(s, d) : await pedir('/storage/v1/object/authenticated/registros/' + enSerie(d.subido), {blob: true}); cerrarHoja(); abrirSuelto(b, tituloDe(s, d)); } catch (e) { console.warn(e); avisar('No se pudo abrir. Si ya no está en el teléfono, necesitas internet.'); } };
+  abrirHoja(el('h2', {}, d.formato), d.pags.length > 0 && el('div.pags', {}, d.pags.map((p, i) => el('figure', {}, el('img', {src: p.mini, alt: `Página ${i + 1}`}), !d.subido && el('button', {'aria-label': `Eliminar página ${i + 1}`, onclick: async () => { d.pags.splice(i, 1); await escribir([['fotos', null, p.id], ['salidas', s]]); quieto(); d.pags.length ? hojaPapel(s, d) : cerrarHoja(); }}, ico('cerrar'))))),
+    el('div.pila', {}, !d.subido && [el('button.btn.pri', {onclick: () => fotografiar(s, d)}, ico('camara'), d.pags.length ? 'Agregar página' : 'Tomar foto'), el('button.btn', {onclick: () => fotografiar(s, d, true)}, 'Elegir de la galería')], (d.pags.length > 0 || d.subido) && el('button.btn', {onclick: ver}, 'Ver PDF'), !d.obligatorio && !d.subido && el('button.btn.mal', {onclick: async () => { for (const p of d.pags) await escribir([['fotos', null, p.id]]); s.docs = s.docs.filter(x => x !== d); await guardarSalida(s); cerrarHoja(); quieto(); }}, 'Quitar de la salida'), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
+}
+async function recibirPapeles(fs) {
+  if (!fs.length || !destinoFoto) return; const {s, d} = destinoFoto, E = await import('./escaner.js'); let n = 0;
+  for (const f of fs) {
+    let foto; try { foto = await E.abrirFoto(f); } catch (e) { console.warn(e); avisar('No se pudo leer esa foto'); continue; }
+    const pag = await ajustarFoto(E, foto, fs.length > 1 ? `${++n} de ${fs.length}` : d.formato); foto.width = 0; if (!pag) continue;
+    try { const p = {id: uid(), w: pag.width, h: pag.height, mini: E.miniatura(pag)}, b = await E.aJpeg(pag); d.pags.push(p); await escribir([['fotos', b, p.id], ['salidas', s]]); } catch (e) { console.error(e); d.pags = d.pags.filter(p => p.mini); avisar('No hay espacio en el teléfono para guardar la foto'); }
+    pag.width = 0;
+  }
+  if (ruta()[0] === 'salida') quieto(); if (d.pags.length) hojaPapel(s, d);
+}
+function ajustarFoto(E, foto, nombre) { // esquinas arrastrables; devuelve la página lista o null
+  return new Promise(ok => {
+    const dl = $('#escaner'); let pts = E.esquinas(foto), limpia = true, hecho = false;
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), pol = document.createElementNS(NS, 'polygon'), marco = el('div.marco', {}, foto, svg), zona = el('div.zona', {}, marco), as = pts.map((_, i) => el('button.asa', {'aria-label': 'Esquina ' + (i + 1)}));
+    svg.setAttribute('viewBox', '0 0 1 1'); svg.setAttribute('preserveAspectRatio', 'none'); svg.append(pol); marco.append(...as);
+    const pinta = () => { pol.setAttribute('points', pts.map(p => p.join(',')).join(' ')); as.forEach((a, i) => { a.style.left = pts[i][0] * 100 + '%'; a.style.top = pts[i][1] * 100 + '%'; }); };
+    const cabe = () => { const k = Math.min((zona.clientWidth - 44) / foto.width, (zona.clientHeight - 44) / foto.height); marco.style.width = foto.width * k + 'px'; marco.style.height = foto.height * k + 'px'; };
+    as.forEach((a, i) => { a.addEventListener('pointerdown', e => { e.preventDefault(); a.setPointerCapture(e.pointerId); const r = marco.getBoundingClientRect(), dx = e.clientX - r.left - pts[i][0] * r.width, dy = e.clientY - r.top - pts[i][1] * r.height; const mv = e => { pts[i] = [Math.min(1, Math.max(0, (e.clientX - r.left - dx) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top - dy) / r.height))]; pinta(); }; a.onpointermove = mv; a.onpointerup = a.onpointercancel = () => { a.onpointermove = null; }; }); a.addEventListener('keydown', e => { const m = {ArrowLeft: [-.01, 0], ArrowRight: [.01, 0], ArrowUp: [0, -.01], ArrowDown: [0, .01]}[e.key]; if (m) { e.preventDefault(); pts[i] = pts[i].map((v, j) => Math.min(1, Math.max(0, v + m[j]))); pinta(); } }); });
+    const fin = v => { if (hecho) return; hecho = true; ro.disconnect(); dl.oncancel = dl.onclose = null; dl.close(); dl.replaceChildren(); ok(v); }, b = el('button.btn.pri', {onclick: () => { b.disabled = true; b.textContent = 'Preparando…'; setTimeout(() => { try { fin(E.enderezar(foto, pts, limpia)); } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Usar foto'; } }, 30); }}, 'Usar foto');
+    const lim = el('button.chip', {'aria-pressed': 'true', onclick: () => { limpia = !limpia; lim.setAttribute('aria-pressed', String(limpia)); }}, 'Aclarar papel'), gir = el('button.chip', {onclick: () => { const c = el('canvas', {}); c.width = foto.height; c.height = foto.width; const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(foto, 0, 0); marco.replaceChild(c, foto); foto = c; pts = [3, 0, 1, 2].map(i => [1 - pts[i][1], pts[i][0]]); cabe(); pinta(); }}, 'Girar');
+    dl.replaceChildren(el('div.esc', {}, el('div.escs', {}, el('b', {}, nombre), el('span', {}, 'Lleva las esquinas al borde de la hoja')), zona, el('div.fila', {}, lim, gir, el('button.chip', {onclick: () => { pts = [[0, 0], [1, 0], [1, 1], [0, 1]]; pinta(); }}, 'Foto completa')), el('div.dosb', {}, el('button.btn', {onclick: () => fin(null)}, 'Descartar'), b)));
+    dl.oncancel = e => { e.preventDefault(); fin(null); }; dl.onclose = () => fin(null); const ro = new ResizeObserver(cabe); dl.showModal(); ro.observe(zona); cabe(); pinta();
+  });
+}
+async function enviar(s) {
+  const f = faltan(s), va = async () => { cerrarHoja(); s.enviar = true; await guardarSalida(s); if (!navigator.onLine) { quieto(); return avisar('Guardado. Se enviará al tener internet.'); } quieto(); avisar('Enviando…', null, null, 0); await enviarYa(); };
+  if (!f.length) return va();
+  abrirHoja(el('h2', {}, f.length > 1 ? 'Faltan documentos' : 'Falta un documento'), el('p', {}, f.map(d => d.formato).join(', ')), el('div.pila', {}, el('button.btn.pri', {onclick: cerrarHoja}, 'Volver a completarlos'), el('button.btn', {onclick: va}, 'Enviar lo que hay')));
+}
+async function enviarYa() {
+  try { const n = await enviarSalidas(); if (n && ruta()[0] === 'salida') quieto(); avisar(n ? `Enviado${n > 1 ? 's' : ''}: ${n_docs(n)}` : sinEnviar() ? 'No se pudo enviar. Queda pendiente en el teléfono.' : 'Ya estaba todo enviado'); }
+  catch (e) { console.warn(e); if (faltaTabla(e)) sinTablas = true; avisar(faltaTabla(e) ? 'Falta actualizar la base de datos en Supabase. Las fotos siguen guardadas aquí.' : 'No se pudo enviar. Queda pendiente y se reintenta solo.', null, null, 6000); }
+}
+let enviando = false;
+async function enviarSalidas() {
+  if (enviando || !CON || !ses?.perfil?.activo) return 0; enviando = true; let n = 0;
+  try {
+    for (const s of salidas.filter(s => s.enviar)) for (const d of conPaginas(s).filter(d => !d.subido)) {
+      const b = await pdfDe(s, d), r = `${s.area}/${ses.id}/${s.id}/${d.id}.pdf`;
+      try { await pedir('/storage/v1/object/registros/' + enSerie(r), {metodo: 'POST', cuerpo: b, cab: {'Content-Type': 'application/pdf'}}); } catch (e) { if (!(e.estado === 409 || /exists|duplicate/i.test(e.message))) throw e; }
+      await pedir('/rest/v1/registros', {metodo: 'POST', cab: {Prefer: 'resolution=ignore-duplicates,return=minimal'}, json: {id: d.id, salida: s.id, fecha: s.fecha, turno: s.turno, area: s.area, lugar: s.lugar, personas: s.personas, formato: d.formato, paginas: d.pags.length, tam: b.size, archivo: r, por: ses.id, nombre: ses.perfil.nombre || ses.correo}});
+      d.subido = r; d.n = d.pags.length; await guardarSalida(s); n++;
+    }
+    const viejo = Date.now() - 45 * 864e5; // lo enviado hace más de 45 días deja de ocupar espacio; se abre desde la nube
+    for (const s of salidas) if (s.creado < viejo) for (const d of s.docs) if (d.subido && d.pags.length) { const p = d.pags; d.pags = []; await escribir([['salidas', s], ...p.map(x => ['fotos', null, x.id])]); }
+  } finally { enviando = false; }
+  return n;
+}
+
+/* registros de todo el equipo */
+let mesReg = hoy().slice(0, 7);
+async function vRegistros(idArea) {
+  if (!CON || !supervisa()) return ir('terreno', true);
+  const c = el('div', {}, el('p.sec', {}, 'Cargando…')), m = el('input', {type: 'month', value: mesReg, max: hoy().slice(0, 7), 'aria-label': 'Mes', onchange: () => { if (m.value) { mesReg = m.value; pintar(); } }}), a = area(idArea);
+  vista.append(el('div.banda', {style: a && tono(a)}, cabecera(a ? 'Registros ' + a.nombre : 'Registros del equipo')), el('label.c', {style: {margin: '0 0 6px'}}, 'Mes', m), c);
+  try {
+    const [y, k] = mesReg.split('-').map(Number), fin = k === 12 ? `${y + 1}-01-01` : `${y}-${String(k + 1).padStart(2, '0')}-01`, l = await pedir(`/rest/v1/registros?select=*&fecha=gte.${mesReg}-01&fecha=lt.${fin}${a ? '&area=eq.' + a.id : ''}&order=fecha.desc,creado&limit=1000`).then(l => l.map(r => ({...r, fecha: String(r.fecha).slice(0, 10)}))), uso = await pedir('/rest/v1/rpc/uso_nube', {metodo: 'POST', json: {}}).catch(() => null);
+    const g = new Map(); for (const r of l) { if (!g.has(r.salida)) g.set(r.salida, []); g.get(r.salida).push(r); } const ob = cfg('formatos').filter(f => f.obligatorio).map(f => f.nombre); let dia = '';
+    const ver = async r => { avisar('Descargando…', null, null, 0); try { const b = await pedir('/storage/v1/object/authenticated/registros/' + enSerie(r.archivo), {blob: true}); aviso.hidden = true; abrirSuelto(new Blob([b], {type: 'application/pdf'}), `${r.formato} ${fecha(r.fecha)}${r.lugar ? ' ' + r.lugar : ''}`); } catch (e) { console.warn(e); avisar('No se pudo descargar'); } };
+    c.replaceChildren(...(l.length ? [...g.values()].flatMap(x => { const r = x[0], f = ob.filter(n => !x.some(z => z.formato === n)), t = r.fecha !== dia && el('h2', {}, fecha(dia = r.fecha)); return [t, el('div.reg', {}, el('b', {}, r.lugar || area(r.area)?.nombre || r.area), el('p.sec.chico', {}, `${area(r.area)?.nombre || r.area}, turno ${r.turno}. ${r.personas || r.nombre}`), el('div.fila', {}, x.map(z => el('button.chip', {onclick: () => ver(z)}, z.formato))), f.length > 0 && el('p.mal.chico', {}, `Falta: ${f.join(', ')}`))]; }).filter(Boolean) : [el('p.sec', {style: {'margin-top': '16px'}}, 'No hay registros en este mes.')]),
+      el('div.pila', {style: {'margin-top': '24px'}}, uso != null && el('p.sec', {}, `La nube tiene ${peso(+uso)} usados de 1 GB del plan gratis.`), l.length > 0 && el('button.btn.pri', {onclick: () => zipRegistros(l, a)}, `Descargar el mes en ZIP (${peso(l.reduce((t, r) => t + +r.tam, 0))})`), l.length > 0 && esAdmin() && el('button.btn.mal', {onclick: () => borrarRegistros(l, a)}, 'Liberar espacio en la nube')));
+  } catch (e) { console.warn(e); c.replaceChildren(el('p.mal', {}, faltaTabla(e) ? 'Falta ejecutar supabase_v1.5.sql en Supabase.' : 'No se pudo cargar. Estos registros se consultan con internet.')); }
+}
+async function zipRegistros(l, a) {
+  const que = el('p.sec', {}, 'Descargando'), barra = el('progress', {max: l.length, value: 0}); hoja.dataset.fija = 1; abrirHoja(el('h2', {}, 'Preparando el ZIP'), que, barra);
+  try {
+    const items = [], us = new Set(); for (const [i, r] of l.entries()) { que.textContent = `${i + 1} de ${l.length}`; barra.value = i; const u = new Uint8Array(await (await pedir('/storage/v1/object/authenticated/registros/' + enSerie(r.archivo), {blob: true})).arrayBuffer()), base = [area(r.area)?.nombre || r.area, 'Registros de terreno', `${r.fecha} ${r.turno}${r.lugar ? ' ' + r.lugar : ''}`, r.formato].map(nombreSeguro).join('/'); let n = base + '.pdf', k = 2; while (us.has(n)) n = `${base} (${k++}).pdf`; us.add(n); items.push({nombre: n, blob: new Blob([u]), crc: crc32(u)}); }
+    const f = new File([armarZip(items)], nombreSeguro(`Registros ${a ? a.nombre + ' ' : ''}${mesReg}`) + '.zip', {type: 'application/zip'}); delete hoja.dataset.fija; abrirHoja(el('h2', {}, 'ZIP listo'), el('p.sec', {}, `${n_docs(l.length)}, ${peso(f.size)}.`), el('div.pila', {}, el('button.btn.pri', {onclick: () => { cerrarHoja(); entregar(f); }}, 'Guardar ZIP'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+  } catch (e) { console.warn(e); delete hoja.dataset.fija; cerrarHoja(); avisar('Se cortó la descarga. Vuelve a intentarlo.'); }
+}
+function borrarRegistros(l, a) {
+  const ck = el('input', {type: 'checkbox'}), b = el('button.btn.mal', {disabled: true, onclick: async () => {
+    trabajando('Eliminando de la nube'); let n = 0;
+    try { for (let i = 0; i < l.length; i += 50) { const x = l.slice(i, i + 50); await pedir('/storage/v1/object/registros', {metodo: 'DELETE', json: {prefixes: x.map(r => r.archivo)}}); await pedir(`/rest/v1/registros?id=in.(${x.map(r => r.id).join(',')})`, {metodo: 'DELETE'}); n += x.length; } listo(`Eliminados de la nube: ${n_docs(n)}`); } catch (e) { console.warn(e); listo('Se cortó antes de terminar. Vuelve a intentarlo.'); } }}, 'Eliminar para siempre');
+  ck.onchange = () => b.disabled = !ck.checked;
+  abrirHoja(el('h2', {}, 'Liberar espacio'), el('p', {}, `Se eliminan de la nube ${n_docs(l.length)} de ${mesReg.split('-').reverse().join('-')}${a ? ' de ' + a.nombre : ''}. No se puede deshacer.`), el('label.op', {}, ck, 'Ya guardé el ZIP de este mes en otro lugar'), el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+
 /* ---------- navegación ---------- */
 const ruta = () => decodeURIComponent(location.hash.slice(1)).split('/');
 const scrolls = {}; let previa = null, saltos = 0;
@@ -1039,16 +1315,26 @@ function pintar() {
   const [a, b, c] = ruta(), clave = location.hash;
   cerrarVisor?.(); cerrarVisor = null; document.body.classList.remove('visor'); vista.replaceChildren();
   const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; if (fuera) { fuera(); colorBarra(''); previa = clave; return; }
-  $('#nav-cargar').lastChild.textContent = puedeEditar() ? 'Cargar' : 'Actualizar'; $('#nav-cargar svg path').setAttribute('d', puedeEditar() ? 'M12 5v14M5 12h14' : 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6');
-  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas}[a] || vInicio)();
-  $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes'); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
+  $('#nav-cargar').lastChild.textContent = puedeEditar() ? 'Cargar' : 'Actualizar'; $('#nav-cargar').classList.toggle('gira', !puedeEditar()); $('#nav-cargar svg path').setAttribute('d', puedeEditar() ? 'M12 5v14M5 12h14' : 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6');
+  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b)}[a] || vInicio)();
+  const enT = ['terreno', 'salida', 'registros'].includes(a); $('#nav-terreno').toggleAttribute('aria-current', enT); $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes' && !enT); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
   colorBarra(a); scrollTo(0, scrolls[clave] || 0); previa = clave;
 }
+const quietoYa = matchMedia('(prefers-reduced-motion: reduce)');
+const nivel = h => { const v = decodeURIComponent(h || '#').slice(1).split('/')[0]; return v === '' ? 0 : v === 'd' ? 2 : 1; };
+function cambiar() { // la carpeta tocada se abre en su pantalla; al volver, se cierra en su lugar
+  const antes = previa, dir = nivel(location.hash) >= nivel(antes) ? 'entra' : 'sale';
+  if (!document.startViewTransition || quietoYa.matches || document.hidden) return pintar();
+  document.documentElement.dataset.dir = dir;
+  const t = document.startViewTransition(() => { pintar(); const m = /^#a\/(.+)$/.exec(decodeURIComponent(antes || '')); if (m && !ruta()[0]) { const f = [...document.querySelectorAll('.sep')].find(x => x.dataset.area === m[1]); if (f) f.style.viewTransitionName = 'area'; } });
+  t.ready.catch(() => {}); t.updateCallbackDone.catch(e => { console.error(e); }); t.finished.catch(() => {}).finally(() => document.querySelectorAll('.sep').forEach(f => f.style.viewTransitionName = ''));
+}
 addEventListener('scroll', () => { if (previa === location.hash && !document.body.classList.contains('visor')) scrolls[previa] = scrollY; }, {passive: true});
-addEventListener('hashchange', () => { if (hoja.open && !hoja.dataset.fija) hoja.close(); if (!history.state) { history.replaceState({dentro: true}, ''); delete scrolls[location.hash]; } pintar(); });
-$('#nav-inicio').addEventListener('click', () => { q = ''; if (ruta()[0] === '') pintar(); });
+addEventListener('hashchange', () => { if (hoja.open && !hoja.dataset.fija) hoja.close(); if (!history.state) { history.replaceState({dentro: true}, ''); delete scrolls[location.hash]; } cambiar(); });
+$('#nav-inicio').addEventListener('click', e => { q = ''; if (ruta()[0] === '') { e.preventDefault(); pintar(); scrollTo({top: 0, behavior: 'smooth'}); } });
 $('#nav-cargar').addEventListener('click', () => puedeEditar() ? hojaCargar() : sincronizar(true));
 $('#in-archivos').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; cargar(f, {area: destino}); });
+for (const id of ['in-papel', 'in-galeria']) $('#' + id).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; recibirPapeles(f); });
 $('#in-reemplazo').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; reemplazar(e.target.dataset.id, f); });
 $('#in-foto').addEventListener('change', async e => {
   let f = e.target.files[0]; e.target.value = ''; if (!f) return; const h = new Date(), t = `Foto ${fecha(hoy())} ${String(h.getHours()).padStart(2, '0')}.${String(h.getMinutes()).padStart(2, '0')}`;
