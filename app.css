@@ -287,4 +287,8 @@ h2+h3{margin-top:4px}
 .formato{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 46px;gap:0 10px}.formato .campo{grid-column:1/3}.formato button{grid-column:3;grid-row:1}.formato label{grid-row:2;min-height:46px}
 .papeles .titulo{padding:18px 0 8px;border-bottom:1px solid var(--lin)}
 .papeles .suyo{padding-left:14px;border-left:3px solid var(--lin)}.papeles .suyo button{min-height:72px}.papeles .suyo img,.papeles .suyo .hueco{flex-basis:42px;width:42px;height:54px}
+
+/* accesos con RUT */
+.cita{white-space:pre-line;padding:14px;border-radius:10px;background:var(--sup);overflow-wrap:anywhere}
+.sec.vencido,.sec.inactivo{color:var(--mal)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}

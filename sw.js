@@ -1,6 +1,6 @@
 // Guarda la app completa en el teléfono para que abra sin señal.
 // Al publicar cambios, sube el número de VERSION.
-const VERSION = '1.9.0';
+const VERSION = '2.0.0';
 const PREFIJO = 'carpeta-terreno-';
 const CACHE = PREFIJO + VERSION;
 const LECTOR = 'carpeta-terreno-lector'; // lector de escaneados: se guarda la primera vez que se usa
