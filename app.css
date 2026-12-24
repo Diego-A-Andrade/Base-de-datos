@@ -67,7 +67,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 /* áreas: cada una es una carpeta; las hojas asoman si tiene documentos */
 .seps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 14px;padding-top:4px}
 .sep{position:relative;height:134px;text-align:left;perspective:700px;border-radius:10px;contain:layout}
-.sep:first-child{grid-column:1/-1;height:120px}
+.seps.una .sep{grid-column:1/-1;height:120px}
 .atras{position:absolute;inset:14px 0 0;border-radius:0 10px 10px 10px;background:color-mix(in srgb,var(--c) 74%,#000)}
 .atras::before{content:"";position:absolute;left:0;top:-11px;width:min(46%,96px);height:14px;border-radius:8px 8px 0 0;background:inherit}
 .sep i{position:absolute;left:calc(9px + var(--i)*5px);right:calc(9px + (2 - var(--i))*4px);top:24px;height:54px;transform:translateY(calc(var(--i)*-5px)) rotate(calc((var(--i) - 1)*.7deg));background:#fff;border:1px solid #cdd6df;border-radius:4px 4px 0 0;transition:transform .22s cubic-bezier(.2,.8,.3,1.2)}
@@ -277,4 +277,9 @@ input[type=month]{appearance:none}
 .gente .grupo{position:sticky;top:0;margin:0 -12px;padding:7px 12px;background:var(--sup);font-weight:600;font-size:14px}.gente>.sec{margin:14px 0}
 .mismo{min-height:46px;margin-bottom:8px}
 .persona select.campo{margin:0 0 10px;font-weight:400}
+
+/* departamentos */
+.lista li.sub{padding-left:30px}.lista li.sub button.t{font-weight:400}.lista li.sub .punto{width:10px;height:10px}
+.banda .arriba{display:inline-flex;align-items:center;min-height:44px;margin:0 0 -10px 46px;color:#fff;text-decoration:underline;text-underline-offset:3px}
+h2+h3{margin-top:4px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
