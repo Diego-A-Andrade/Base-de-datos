@@ -291,4 +291,5 @@ h2+h3{margin-top:4px}
 /* accesos con RUT */
 .cita{white-space:pre-line;padding:14px;border-radius:10px;background:var(--sup);overflow-wrap:anywhere}
 .sec.vencido,.sec.inactivo{color:var(--mal)}
+.olvido{margin-top:10px}.persona .chica{width:100%;margin-top:10px;min-height:48px}.cita.clave{font-size:24px;font-weight:600;text-align:center;letter-spacing:.04em;user-select:all}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
