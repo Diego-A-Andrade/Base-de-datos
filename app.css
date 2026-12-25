@@ -292,4 +292,8 @@ h2+h3{margin-top:4px}
 .cita{white-space:pre-line;padding:14px;border-radius:10px;background:var(--sup);overflow-wrap:anywhere}
 .sec.vencido,.sec.inactivo{color:var(--mal)}
 .olvido{margin-top:10px}.persona .chica{width:100%;margin-top:10px;min-height:48px}.cita.clave{font-size:24px;font-weight:600;text-align:center;letter-spacing:.04em;user-select:all}
+
+/* vencidos al bajar */
+.vencidos{margin:14px 0;padding:12px 14px;border:2px solid var(--mal);border-radius:10px}.vencidos ul{list-style:none;margin:8px 0 0;padding:0}.vencidos li{padding:6px 0}.vencidos li span{display:block;color:var(--mal)}.vencidos p{margin:6px 0 0;font-size:15px}
+.btn.sumar{margin-bottom:10px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
