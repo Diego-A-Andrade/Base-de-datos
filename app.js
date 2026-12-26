@@ -570,7 +570,7 @@ function filaDoc(d, r, conArea) {
     el('span.datos', {}, d.sol && el('span.nov' + (d.sol === 'rechazado' ? '.pl' : '.rv'), {}, d.sol === 'rechazado' ? 'Rechazado' : 'En revisión'), faltaLeer(d) && el('span.nov.pl', {}, 'Por leer'), d.nov && el('span.nov', {}, d.nov), d.codigo && !norm(d.titulo).includes(norm(d.codigo)) && el('span', {}, d.codigo), el('span', {}, sello(d)), conArea && [el('span', {}, area(d.area)?.nombre || 'Sin área'), el('span', {}, cat(d.cat).nombre)], d.version && el('span', {}, 'Rev. ' + d.version), d.mina && el('span', {}, d.mina), d.lugar && el('span', {}, d.lugar), d.vence && el('span' + (vencido(d) ? '.mal' : ''), {}, (esExterno(d) ? vencido(d) ? 'Rigió hasta el ' : 'Rige hasta el ' : vencido(d) ? 'Vencido el ' : 'Vence el ') + fecha(d.vence))),
     r && fragmento(r))), fav);
 }
-const volver = () => history.state?.dentro ? history.back() : ir('');
+const volver = () => { if (pila.length > 1) { propio = true; history.back(); } else ir('', true); }; // sube un nivel
 const cabecera = (t, ...der) => el('div.cab', {}, boton('atras', 'Volver', volver), el('h1', {}, t), ...der);
 
 /* ---------- vistas ---------- */
@@ -808,7 +808,7 @@ function hojaBorrarArea(a, suyos) {
     el('div.pila', {}, el('button.btn.mal', {onclick: async () => {
       const v = s.value; trabajando('Eliminando ' + a.nombre);
       try { for (const d of suyos) if (v === 'borrar') await quitarDoc(d); else await mover(d, v);
-        areas = areas.filter(x => x !== a); llaves.delete(a.id); const cc = cats.filter(c => c.area === a.id); cc.forEach(c => { c.area = ''; c.pend = !!CON; }); if (a.srv) await ajustar('borradosA', [...(aj.borradosA || []), a.id]); await escribir([['areas', null, a.id], ...cc.map(c => ['cats', c])]); if (ruta()[0] === 'a') history.replaceState(history.state, '', '#'); listo('Eliminado'); } catch (e) { console.error(e); listo('No se pudo eliminar el área'); }
+        areas = areas.filter(x => x !== a); llaves.delete(a.id); const cc = cats.filter(c => c.area === a.id); cc.forEach(c => { c.area = ''; c.pend = !!CON; }); if (a.srv) await ajustar('borradosA', [...(aj.borradosA || []), a.id]); await escribir([['areas', null, a.id], ...cc.map(c => ['cats', c])]); if (ruta()[0] === 'a') ir(a.padre && area(a.padre) ? 'a/' + a.padre : '', true); listo('Eliminado'); } catch (e) { console.error(e); listo('No se pudo eliminar el área'); }
     }}, 'Eliminar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
 async function hojaEnviar(sel) {
@@ -1163,7 +1163,7 @@ async function entrar(correo, pass) {
   if (previo && previo !== j.user.id) { await borrarDelTelefono(true); await ajustar('sigo', undefined); await ajustar('nube', undefined); await ajustar('listas', undefined); await ajustar('leidas', undefined); await ajustar('porEnviar', undefined); for (const k of ['control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'ultimaSalida']) await ajustar(k, undefined); } // otra persona en el mismo teléfono
   ses = {...tomar(j), id: j.user.id, ...(j.user.email.endsWith(DOMINIO_RUT) ? {correo: '', rut: j.user.email.slice(0, -DOMINIO_RUT.length).toUpperCase()} : {correo: j.user.email}), perfil: null};
   const [pf] = await pedir('/rest/v1/perfiles?select=*&id=eq.' + ses.id); ses.perfil = pf || {activo: false};
-  await ajustar('ultimo', ses.id); await guardarSes(); salidas = await misSalidas(); history.replaceState(history.state, '', '#'); pintar(); sincronizar();
+  await ajustar('ultimo', ses.id); await guardarSes(); salidas = await misSalidas(); ir('', true); sincronizar();
 }
 function vEspera() {
   vista.append(el('div.marca.grande', {}, logo()), el('h1', {}, 'Tu acceso no está activo'), el('p', {style: {'margin-top': '12px'}}, `Pide a quien administra la app que active tu cuenta: ${ses.perfil?.nombre || ses.correo || rutBonito(ses.rut)}`),
@@ -1312,7 +1312,7 @@ function vTerreno() {
   vista.append(el('div.banda', {}, el('div.cab', {style: {'margin-left': 0}}, el('h1', {}, 'Terreno'))), el('button.btn.pri.todo', {onclick: hojaSalida}, ico('camara'), 'Nueva salida a terreno'),
     CON && sinTablas && el('p.mal', {style: {'margin-top': '14px'}}, 'Las fotos se guardan en el teléfono, pero todavía no se pueden enviar: falta actualizar la base de datos (supabase_v1.5.sql).'),
     CON && supervisa() && el('a.linea', {href: '#registros'}, 'Registros de todo el equipo', ico('sigue')), el('h2', {}, 'Mis salidas'), l.length ? el('ul.docs', {}, l.map(filaSalida)) : el('p.sec', {}, 'Aquí quedan las salidas que registres desde este teléfono.'));
-  if (ruta()[1] === 'nueva') { history.replaceState(history.state, '', '#terreno'); setTimeout(() => !hoja.open && hojaSalida(), 350); }
+  if (ruta()[1] === 'nueva') { anotarPaso([...pila.slice(0, -1), 'terreno']); previa = pedida = location.hash; setTimeout(() => !hoja.open && hojaSalida(), 350); }
 }
 function hojaSalida(s) {
   const nueva = !s?.id, u = aj.ultimaSalida || {}, v = nueva ? {fecha: hoy(), turno: new Date().getHours() >= 19 || new Date().getHours() < 6 ? 'noche' : 'día', area: u.area || '', lugar: '', personas: ''} : s, m = el('p.mal', {role: 'alert'});
@@ -1694,8 +1694,39 @@ async function importarTrab(f) {
 
 /* ---------- navegación ---------- */
 const ruta = () => decodeURIComponent(location.hash.slice(1)).split('/');
-const scrolls = {}; let previa = null, saltos = 0;
-function ir(r, cambiar) { if (cambiar) { history.replaceState(history.state, '', '#' + r); pintar(); } else location.hash = r; }
+const scrolls = {}; let previa = null;
+/* "Volver" sube un nivel, no repite el recorrido. El historial del teléfono guarda solo el camino hasta la pantalla actual
+   (inicio, área, departamento, documento), así la flecha y el botón del teléfono hacen lo mismo. */
+let pila = [], pedida = null, espera = null, propio = false;
+const aqui = () => location.hash.slice(1), esta = h => decodeURIComponent(h).split('/').slice(0, 2).join('/');
+const DETALLE = 5, ALTURA = {'': 0, terreno: 1, ajustes: 1, control: 2, personas: 2, trabajadores: 2, d: DETALLE, salida: DETALLE, historial: DETALLE, lecturas: DETALLE};
+const altura = h => { const [v, id] = decodeURIComponent(h).split('/'); return v === 'a' ? area(id)?.padre ? 2 : 1 : ALTURA[v] ?? 3; };
+function camino(antes, h) {
+  const ya = antes.findIndex(x => esta(x) === esta(h)); if (ya >= 0) return [...antes.slice(0, ya), h];
+  const [v, id] = decodeURIComponent(h).split('/'), n = altura(h), p = [...antes];
+  while (p.length) {
+    const u = p.at(-1), [w, otra] = decodeURIComponent(u).split('/');
+    if (altura(u) < n && !(v === 'a' && w === 'a' && otra !== area(id)?.padre)) break;
+    if (n === DETALLE && altura(u) === DETALLE && w !== v) break; // historial de un documento, por ejemplo
+    p.pop();
+  }
+  return [...p, h];
+}
+function anotarPaso(p) { pila = p; history.replaceState({pila: p}, '', p.at(-1) ? '#' + p.at(-1) : location.pathname + location.search + '#'); }
+function saltar(n, p) { // retrocede n pasos y deja ahí la pantalla pedida
+  const t = setTimeout(() => { if (espera?.t === t) llegar(); }, 1500); espera = {p, t, llega: esta(pila[(p || pila).length - 1])}; history.go(n);
+}
+function llegar() {
+  const {p, t, luego} = espera; clearTimeout(t); espera = null; if (p) { anotarPaso(p); mostrar(); }
+  if (luego !== undefined && esta(luego) !== esta(aqui())) location.hash = luego; // tocó otra cosa mientras tanto
+}
+const cerrarSuelta = () => { if (hoja.open && !hoja.dataset.fija) hoja.close(); };
+function mostrar() { pedida = location.hash; cambiar(); }
+function ir(r, cambiar) {
+  if (!cambiar) { location.hash = r; return; }
+  const i = pila.slice(0, -1).findIndex(x => esta(x) === esta(r)); if (i >= 0) return saltar(i + 1 - pila.length, pila.slice(0, i + 1));
+  anotarPaso([...pila.slice(0, -1), r]); pedida = location.hash; pintar();
+}
 const oscuro = matchMedia('(prefers-color-scheme: dark)');
 const colorBarra = v => { const o = aj.tema === 'oscuro' || (aj.tema === 'auto' && oscuro.matches); document.querySelector('meta[name=theme-color]').content = v === 'a' ? (o ? '#0b2d57' : '#003068') : o ? '#0d1824' : '#ffffff'; };
 oscuro.addEventListener('change', () => colorBarra(ruta()[0]));
@@ -1709,7 +1740,7 @@ function pintar() {
   colorBarra(a); scrollTo(0, scrolls[clave] || 0); previa = clave;
 }
 const quietoYa = matchMedia('(prefers-reduced-motion: reduce)');
-const nivel = h => { const v = decodeURIComponent(h || '#').slice(1).split('/')[0]; return v === '' ? 0 : v === 'd' ? 2 : 1; };
+const nivel = h => altura((h || '#').slice(1));
 function cambiar() { // la carpeta tocada se abre en su pantalla; al volver, se cierra en su lugar
   const antes = previa, dir = nivel(location.hash) >= nivel(antes) ? 'entra' : 'sale';
   if (!document.startViewTransition || quietoYa.matches || document.hidden) return pintar();
@@ -1718,7 +1749,29 @@ function cambiar() { // la carpeta tocada se abre en su pantalla; al volver, se 
   t.ready.catch(() => {}); t.updateCallbackDone.catch(e => { console.error(e); }); t.finished.catch(() => {}).finally(() => document.querySelectorAll('.sep').forEach(f => f.style.viewTransitionName = ''));
 }
 addEventListener('scroll', () => { if (previa === location.hash && !document.body.classList.contains('visor')) scrolls[previa] = scrollY; }, {passive: true});
-addEventListener('hashchange', () => { if (hoja.open && !hoja.dataset.fija) hoja.close(); if (!history.state) { history.replaceState({dentro: true}, ''); delete scrolls[location.hash]; } cambiar(); });
+addEventListener('popstate', () => {
+  const e = history.state, mio = propio;
+  if (!e) { if (espera ? esta(aqui()) === espera.llega : location.hash === pedida) espera ? llegar() : anotarPaso(pila); return; } // otra vez la misma pantalla
+  propio = false;
+  if (espera) return llegar();
+  const p = e.pila || [aqui()], abierta = [$('#escaner'), hoja].find(x => x.open);
+  if (abierta && !mio && p.length < pila.length) { // con una ventana abierta, "volver" cierra solo la ventana
+    if (abierta.dispatchEvent(new Event('cancel', {cancelable: true})) && abierta.open) abierta.close();
+    return saltar(pila.length - p.length, null);
+  }
+  if (pila.length > 1 && (mio || p.length === pila.length) && esta(aqui()) !== esta(pila.at(-2))) { cerrarSuelta(); anotarPaso(pila.slice(0, -1)); return mostrar(); } // el historial traía una pantalla de más
+  pila = p; if (!e.pila) anotarPaso(p); if (location.hash !== pedida) { cerrarSuelta(); mostrar(); }
+});
+document.addEventListener('click', e => { // tocar la pestaña en la que ya está solo sube al comienzo
+  const a = e.target.closest?.('a[href^="#"]'); if (a && a.id !== 'nav-inicio' && esta(a.getAttribute('href').slice(1)) === esta(aqui())) { e.preventDefault(); cerrarSuelta(); scrollTo({top: 0, behavior: 'smooth'}); }
+});
+addEventListener('hashchange', () => {
+  if (history.state) return; // solo pantallas nuevas: las demás las muestra popstate
+  if (espera) { espera.luego = aqui(); return; }
+  cerrarSuelta();
+  const h = aqui(), p = camino(pila, h), sobra = pila.length + 1 - p.length; delete scrolls[location.hash];
+  if (sobra > 0) saltar(-sobra, p); else { anotarPaso(p); mostrar(); }
+});
 $('#nav-inicio').addEventListener('click', e => { q = ''; if (ruta()[0] === '') { e.preventDefault(); pintar(); scrollTo({top: 0, behavior: 'smooth'}); } });
 $('#nav-cargar').addEventListener('click', () => puedeEditar() ? hojaCargar() : sincronizar(true));
 $('#in-archivos').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; cargar(f, {area: destino}); });
@@ -1753,7 +1806,8 @@ async function recibirCompartidos() {
 }
 const compartido = new URLSearchParams(location.search).has('compartido');
 if (compartido) history.replaceState(null, '', location.pathname);
-if (!history.state) history.replaceState({inicio: true}, '');
+if (history.state?.pila) pila = history.state.pila; else anotarPaso([aqui()]);
+pedida = location.hash;
 pintar();
 if (window.caches) recibirCompartidos().catch(console.warn);
 if (CON) { sincronizar(); addEventListener('online', () => sincronizar()); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimoIntento > 6e4) sincronizar(); }); }
