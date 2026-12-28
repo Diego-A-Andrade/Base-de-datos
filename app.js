@@ -415,12 +415,53 @@ async function guardarNuevo(archivo, nombre, carpeta, extra, paso, ruta = '') {
   try { x = await extraer(blob, t, paso); } catch (e) { console.warn(e); fallo = true; }
   const texto = x.paginas.join('\n'), ti = extra?.titulo || titulo(nombre), ded = deducir(titulo(nombre), texto);
   const d = {id: uid(), titulo: ti, archivo: nombre, tipo: t, tam: blob.size, hash, crc, cat: clasificar(nombre, texto, carpeta), version: ded.version || '', mina: ded.mina, lugar: ded.lugar, codigo: ded.codigo, emitido: ded.emitido, responsable: '', motivo: '', vence: '', notas: '', fav: false,
-    creado: Date.now(), visto: 0, mini: x.mini, nuevo: true, paginas: t === 'pdf' ? x.tam?.length || 0 : 0, sinTexto: t === 'pdf' && !fallo && texto.trim().length < 20, fallo};
+    creado: Date.now(), visto: 0, mini: x.mini, nuevo: true, paginas: t === 'pdf' ? x.tam?.length || 0 : 0, sinTexto: t === 'pdf' && !fallo && texto.trim().length < 20, fallo, orig: extra?.orig || ''};
   ponerOrigen(d); d.area = sugerirArea(ruta, ti, texto, d.cat, extra?.area); d.mod = d.creado; if (CON) d.pend = true;
   const r = raiz(ti), previo = r.length > 5 && docs.find(o => raiz(o.titulo) === r && (!d.area || !o.area || o.area === d.area)); if (previo) { d.reemplaza = previo.id; if (!d.area && previo.area && abierta(area(previo.area) || {})) d.area = previo.area; if (d.cat === 'otros') { d.cat = previo.cat; ponerOrigen(d); } }
   const tx = {id: d.id, paginas: x.paginas, medidas: x.tam};
   await escribir(await ops(d, blob, tx));
   docs.push(d); textos.set(d.id, tx); return {nuevo: d};
+}
+/* todo se guarda como PDF */
+const conversor = () => import('./conversor.js'), conZip = async () => { await cargarScript('jszip.min.js'); return JSZip; };
+const huella = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join('');
+const convertible = d => !d.nuevo && !d.suelto && d.tipo !== 'pdf' && /\.(docx?|docm|rtf|odt|xlsx?|xlsm|xlsb|ods|pptx?|pptm|ppsx?|odp|txt|jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(d.archivo);
+const motivoConv = e => /clave|password|encrypt/i.test(e.message) ? 'tiene clave' : /^(Recarga|Este navegador|tardó|Falta un archivo)/.test(e.message) ? e.message : e.motor ? (navigator.onLine ? 'no se pudo iniciar el conversor en este equipo' : 'falta internet para descargar el conversor') : 'está dañado o tiene un formato que no se pudo leer';
+async function permisoConversor(otra = 'Cargar sin convertir') { // 'si', 'no' o null si se arrepiente
+  if (await (await conversor()).motorListo()) return 'si';
+  return new Promise(ok => {
+    const fija = hoja.dataset.fija; delete hoja.dataset.fija; const fin = v => { hoja.removeEventListener('close', nada); if (fija) hoja.dataset.fija = fija; ok(v); }, nada = () => { if (!hoja.open) fin(null); };
+    abrirHoja(el('h2', {}, 'Convertir a PDF'), el('p', {}, 'La primera vez hay que descargar el conversor (67 MB). Queda guardado en este equipo y después funciona sin internet.'), el('p.sec', {}, 'Los documentos se convierten aquí mismo, no se envían a otro servicio. Conviene hacerlo desde un computador o con wifi.'),
+      el('div.pila', {}, el('button.btn.pri', {onclick: () => fin('si')}, 'Descargar y convertir'), otra && el('button.btn', {onclick: () => fin('no')}, otra), el('button.btn', {onclick: () => cerrarHoja()}, 'Cancelar')));
+    hoja.addEventListener('close', nada);
+  });
+}
+const pasoConv = que => p => { que(p < 1 ? `Descargando el conversor: ${Math.round(p * 100)} %` : 'Preparando el conversor…'); };
+async function recargarAislada(archivos, area) { // el conversor necesita que la página venga del modo sin señal: se guarda la selección y se recarga una vez
+  if (self.crossOriginIsolated || !navigator.serviceWorker?.controller || sessionStorage.getItem('aislada')) return false;
+  const c = await caches.open('carpeta-terreno-compartido'); let i = 0;
+  for (const f of archivos) await c.put(new URL('compartido/' + Date.now() + '-' + i++, location.href).href, new Response(f, {headers: {'x-nombre': encodeURIComponent(f.name), 'content-type': f.type || 'application/octet-stream'}}));
+  sessionStorage.setItem('aislada', '1'); if (area) sessionStorage.setItem('cargaArea', area); location.reload(); return true;
+}
+async function pasarAPdf(lista) { // cambia por su PDF lo que ya estaba guardado en otro formato
+  if (ocupado || !lista.length) return; const {aPdf, clase} = await conversor();
+  if (lista.some(d => clase(d.archivo) === 'office')) { const v = await permisoConversor(''); if (v !== 'si') return; }
+  ocupado = true; hoja.dataset.fija = 1; const que = el('p.sec', {style: {'overflow-wrap': 'anywhere'}}, 'Preparando'), barra = el('progress', {max: lista.length, value: 0}), malos = []; let bien = 0;
+  abrirHoja(el('h2', {}, 'Convirtiendo a PDF'), que, barra);
+  try {
+    for (const [i, d] of lista.entries()) {
+      const base = `${i + 1} de ${lista.length}: ${d.titulo}`; que.textContent = base; barra.value = i;
+      try {
+        const b0 = await leerArchivo(d); if (!b0) throw new Error('sin archivo'); const f = await aPdf(b0, d.archivo, {JSZip: conZip, paso: pasoConv(t => { que.textContent = t; })}); que.textContent = base;
+        const {hash, crc, blob} = await preparar(f, f.name), x = await extraer(blob, 'pdf'), viejo = textos.get(d.id)?.paginas || [], vacio = x.paginas.join('').trim().length < 20, tx = {id: d.id, paginas: vacio && viejo.join('').trim() ? viejo : x.paginas, medidas: x.tam};
+        const y = {...d, archivo: f.name, tipo: 'pdf', tam: blob.size, orig: d.hash, hash, crc, mini: x.mini, paginas: x.tam?.length || 0, sinTexto: vacio && !viejo.join('').trim(), fallo: false, motivo: 'Mismo contenido, en PDF', mod: Date.now(), pend: !!CON}; delete y._n; delete y.reindice;
+        await escribir(await ops(y, blob, tx)); delete d._n; delete d.reindice; Object.assign(d, y); textos.set(d.id, tx); bien++;
+      } catch (e) { if (e?.name === 'QuotaExceededError') throw e; console.warn(e); malos.push(`${d.titulo}: ${motivoConv(e)}`); if (e.motor) break; }
+    }
+  } catch (e) { console.error(e); malos.push('Falta espacio en este equipo para guardar el resto.'); }
+  ocupado = false; delete hoja.dataset.fija; cerrarHoja(); pintar();
+  if (malos.length) abrirHoja(el('h2', {}, 'Algunos quedaron como estaban'), malos.map(m => el('p', {}, m)), el('p.sec', {}, 'Ábrelos en Word, Excel o PowerPoint, usa «Guardar como PDF» y cárgalos con «Reemplazar por versión nueva».'), el('div.pila', {}, el('button.btn.pri', {onclick: cerrarHoja}, 'Entendido')));
+  else avisar(bien === 1 ? 'Convertido a PDF' : `${bien} documentos convertidos a PDF`, null, null, 5000);
 }
 async function cargar(archivos, extra) {
   if (!puedeEditar()) return avisar('Solo quien sube documentos puede cargar archivos');
@@ -429,7 +470,7 @@ async function cargar(archivos, extra) {
   const que = el('p.sec', {style: {'overflow-wrap': 'anywhere'}}, 'Leyendo…'), barra = el('progress', {max: 1, value: 0});
   abrirHoja(el('h2', {}, 'Guardando en el teléfono'), que, barra);
   navigator.storage?.persist?.();
-  const nuevos = [], repetidos = [], malos = []; let respaldo = null, lleno = false;
+  const nuevos = [], repetidos = [], malos = [], sinConv = []; let respaldo = null, lleno = false, conv = 'no', X = null;
   try {
     const cola = [];
     for (const a of archivos) {
@@ -440,16 +481,32 @@ async function cargar(archivos, extra) {
         else for (const e of z) { const p = e.nombre.split('/'); cola.push({nombre: p.pop(), ruta: p.join('/'), carpeta: p.pop() || '', leer: e.leer}); }
       } catch (e) { if (e.name === 'QuotaExceededError') throw e; malos.push(a.name + ': ' + e.message); }
     }
+    if (!extra?.tal && cola.length) {
+      X = await conversor(); conv = 'si';
+      if (cola.some(c => X.clase(c.nombre) === 'office')) {
+        if (respaldo === null && await recargarAislada(archivos, extra?.area)) return;
+        conv = await permisoConversor(); if (conv === null) { ocupado = false; delete hoja.dataset.fija; cerrarHoja(); return pintar(); }
+        abrirHoja(el('h2', {}, conv === 'si' ? 'Convirtiendo a PDF y guardando' : 'Guardando en el teléfono'), que, barra);
+      }
+    }
     for (const [i, c] of cola.entries()) {
       const base = `${i + 1} de ${cola.length}: ${c.nombre}`; que.textContent = base; barra.max = cola.length; barra.value = i;
-      try { const r = await guardarNuevo(await c.leer(), c.nombre, c.carpeta, extra, (p, n) => { que.textContent = `${base} (página ${p} de ${n})`; barra.value = i + p / n; }, c.ruta); r.nuevo ? nuevos.push(r.nuevo) : repetidos.push(r.repetido); }
+      try { let a = await c.leer(), nombre = c.nombre, orig = ''; const cl = X?.clase(nombre);
+        if (cl && (cl === 'foto' || conv === 'si')) {
+          orig = await huella(a); const ya = docs.find(d => d.orig === orig || d.hash === orig); if (ya) { repetidos.push(ya); continue; }
+          try { a = await X.aPdf(a, nombre, {JSZip: conZip, paso: pasoConv(t => { que.textContent = t; })}); nombre = a.name; que.textContent = base; }
+          catch (e) { console.warn(e); sinConv.push({a, nombre, motivo: motivoConv(e)}); if (e.motor) conv = 'no'; continue; }
+        } else if (cl && sinConv.length && !extra?.tal) { sinConv.push({a, nombre, motivo: ''}); continue; }
+        const r = await guardarNuevo(a, nombre, c.carpeta, {...extra, orig}, (p, n) => { que.textContent = `${base} (página ${p} de ${n})`; barra.value = i + p / n; }, c.ruta); r.nuevo ? nuevos.push(r.nuevo) : repetidos.push(r.repetido); }
       catch (e) { if (e?.name === 'QuotaExceededError') throw e; malos.push(c.nombre + ': no se pudo leer'); }
     }
   } catch (e) { console.error(e); lleno = true; }
   ocupado = false; delete hoja.dataset.fija; cerrarHoja();
   if (lleno) malos.push('El teléfono no tiene espacio para guardar más. Libera espacio y vuelve a cargar lo que falta.');
   if (malos.length) abrirHoja(el('h2', {}, 'Algunos archivos no se guardaron'), malos.map(m => el('p', {}, m)), el('div.pila', {}, el('button.btn.pri', {onclick: cerrarHoja}, 'Entendido')));
-  if (nuevos.length) { ir('revisar'); if (repetidos.length) avisar(`${n_docs(repetidos.length)} ya estaba${repetidos.length > 1 ? 'n' : ''} en la carpeta`); }
+  if (sinConv.length) setTimeout(() => abrirHoja(el('h2', {}, sinConv.length === 1 ? 'Un archivo no se pudo convertir' : `${sinConv.length} archivos no se pudieron convertir`), el('ul.res', {}, sinConv.slice(0, 15).map(x => el('li', {}, x.nombre, x.motivo && el('span.sec', {}, ' ' + x.motivo)))), el('p.sec', {}, 'Lo mejor es abrirlos en su programa, usar «Guardar como PDF» y cargar ese PDF.'),
+    el('div.pila', {}, el('button.btn.pri', {onclick: cerrarHoja}, 'Los guardaré como PDF'), el('button.btn', {onclick: () => { cerrarHoja(); cargar(sinConv.map(x => x.a instanceof File && x.a.name === x.nombre ? x.a : new File([x.a], x.nombre, {type: x.a.type})), {...extra, tal: true}); }}, 'Cargarlos sin convertir'))), nuevos.length ? 450 : 0);
+  if (nuevos.length) { if (ruta()[0] === 'revisar') pintar(); else ir('revisar'); if (repetidos.length) avisar(`${n_docs(repetidos.length)} ya estaba${repetidos.length > 1 ? 'n' : ''} en la carpeta`); }
   else { pintar(); if (respaldo !== null) avisar(respaldo, null, null, 7000); else if (repetidos.length) avisar('Ya estaba en la carpeta', 'Ver', () => ir('d/' + repetidos[0].id)); }
 }
 async function restaurar(z, idx, paso) {
@@ -702,22 +759,24 @@ function vVencidos() { const l = docs.filter(vencido).sort((a, b) => a.vence.loc
 const opArbol = (sel, toda = 'para toda el área', cierra) => altas().map(a => { const o = (x, t) => el('option', {value: x.id, selected: x.id === sel, disabled: cierra && !abierta(x)}, t + (cierra && !abierta(x) ? ' (con clave)' : '')), h = hijos(a.id); return h.length ? el('optgroup', {label: a.nombre}, h.map(x => o(x, x.nombre)), o(a, `${a.nombre}, ${toda}`)) : o(a, a.nombre); });
 const opArea = sel => [!area(sel) && el('option', {value: '', selected: true}, 'Elige área o departamento'), opArbol(sel, undefined, true)];
 const opciones = sel => cats.map(c => el('option', {value: c.id, selected: c.id === sel}, c.nombre));
+const elegidas = new Map(); // área elegida mientras se revisa, por si abre un documento y vuelve
 function vRevisar() {
   const l = docs.filter(d => d.nuevo);
   if (!l.length) return ir('', true);
   const selArea = [], filas = l.map(d => {
     const t = el('input.campo', {value: d.titulo, 'aria-label': 'Título', onchange: () => { d.titulo = t.value.trim() || d.titulo; guardar(d, true); }});
     const s = el('select.campo', {'aria-label': 'Tipo de documento', onchange: () => { d.cat = s.value; ponerOrigen(d); guardar(d, true); detalle(); }}, opciones(d.cat));
-    const ar = el('select.campo', {'aria-label': 'Área'}, opArea(d.area)); selArea.push(ar); d._ar = ar;
+    const ar = el('select.campo', {'aria-label': 'Área', onchange: () => elegidas.set(d.id, ar.value)}, opArea(elegidas.get(d.id) || d.area)); selArea.push(ar); d._ar = ar;
     const prev = docs.find(o => o.id === d.reemplaza), ck = prev && el('input', {type: 'checkbox', checked: esExterno(d) && !!d.lugar && d.lugar === prev.lugar, onchange: () => detalle()}), mas = el('div', {});
     if (ck) d._ck = ck;
     const cp = (k, n, at = {}) => el('label.c', {}, n, (() => { const i = el('input', {type: 'text', value: d[k] || '', autocomplete: 'off', ...at, onchange: () => { d[k] = i.value.trim(); if (k === 'emitido' && esExterno(d) && diasTipo(d.cat) && d.emitido) { d.vence = enDias(d.emitido, diasTipo(d.cat)); detalle(); } guardar(d, true); }}); return i; })());
     const detalle = () => { const x = esExterno(d), o = el('select', {onchange: () => { d.origen = o.value; if (o.value === 'externo') d.emitido ||= hoy(); guardar(d, true); detalle(); }}, [['interno', 'Worldfine'], ['externo', 'Mandante']].map(([v, n]) => el('option', {value: v, selected: (v === 'externo') === x}, n)));
       mas.replaceChildren(el('div.dos.apr', {}, el('label.c', {}, 'Lo entrega', o), x ? cp('lugar', 'Labor o nivel') : cp('codigo', 'Código', {placeholder: 'PR-GEO-012'}), x ? [cp('emitido', 'Fecha', {type: 'date'}), cp('vence', 'Rige hasta', {type: 'date'})] : [cp('version', 'Revisión'), cp('emitido', 'Fecha', {type: 'date'})]), ck?.checked && !x ? cp('motivo', 'Qué cambió') : ''); }; detalle();
     return el('div.rev', {}, mini(d), el('div', {}, t, ar, s, prev && el('label.ck', {}, ck, `Es la versión nueva de «${prev.titulo}»${prev.version ? ' (Rev. ' + prev.version + ')' : ''}${prev.emitido ? ' del ' + fecha(prev.emitido) : ''}. La anterior queda obsoleta.`), mas,
+      d.orig && el('p.chico.sec', {}, 'Convertido a PDF. ', el('button.enl', {type: 'button', onclick: () => ir('d/' + d.id)}, 'Ver cómo quedó')),
       d.fallo && el('p.chico.mal', {}, 'No se pudo leer por dentro. Queda guardado, pero puede estar dañado o tener clave.'), (d.sinTexto || d.tipo === 'img') && !d.ocr && el('p.chico.sec', {'data-ocr': d.id}, 'Es una imagen: se está leyendo su texto.')));
   });
-  const todosA = l.length > 1 && el('select', {onchange: () => { if (todosA.value) for (const x of selArea) x.value = todosA.value; }}, el('option', {value: ''}, 'Elegir uno por uno'), opArea('').slice(1));
+  const todosA = l.length > 1 && el('select', {onchange: () => { if (todosA.value) for (const [i, x] of selArea.entries()) { x.value = todosA.value; elegidas.set(l[i].id, x.value); } }}, el('option', {value: ''}, 'Elegir uno por uno'), opArea('').slice(1));
   const pedir1 = el('input', {type: 'checkbox'}), avance = el('p.chico.sec', {role: 'status', style: {'margin-top': '10px'}});
   const im = l.filter(d => porLeerTexto().includes(d)); if (im.length) setTimeout(() => ocrPendientes(im, (t, d, fin) => { if (t) { avance.textContent = t; } if (d) { const n = document.querySelector(`[data-ocr="${d.id}"]`); if (n) { n.textContent = d.sinTexto || !textos.get(d.id)?.paginas?.join('') ? 'Sin texto reconocible: se busca solo por título.' : 'Texto reconocido: se puede buscar por dentro.'; const f = l.indexOf(d), s = filas[f]?.querySelector('select[aria-label="Tipo de documento"]'); if (s) s.value = d.cat; } } }), 60);
   vista.append(cabecera('Revisa el orden'), el('p.sec', {}, 'Así quedaron clasificados. Corrige lo que no calce.'), todosA && el('label.c', {}, 'Poner todos en el área', todosA), CON && el('label.op', {}, pedir1, el('span', {}, 'Pedir «Leí y entendí»', el('span.sec', {}, 'Cada persona deberá confirmar que los leyó'))), avance, ...filas,
@@ -739,7 +798,7 @@ function vRevisar() {
 const contexto = () => { const [v, id] = ruta(), a = v === 'a' && area(id); return a && abierta(a) ? a : null; };
 function hojaCargar() {
   const a = contexto(); destino = a?.id || '';
-  abrirHoja(el('h2', {}, 'Cargar documentos'), el('p.sec', {}, 'PDF, Word, Excel, fotos o un ZIP. También sirve para abrir un respaldo o un envío que te mandaron.'), a && el('p', {}, `Quedarán en ${a.nombre}.`),
+  abrirHoja(el('h2', {}, 'Cargar documentos'), el('p.sec', {}, 'PDF, Word, Excel, PowerPoint, fotos o un ZIP. Lo que no sea PDF se convierte a PDF al cargarlo. También sirve para abrir un respaldo o un envío que te mandaron.'), a && el('p', {}, `Quedarán en ${a.nombre}.`),
     el('div.pila', {}, el('button.btn.pri', {onclick: () => { cerrarHoja(); $('#in-archivos').click(); }}, 'Elegir archivos'), el('button.btn', {onclick: () => { cerrarHoja(); $('#in-foto').click(); }}, 'Tomar foto de un papel')));
 }
 function hojaDoc(d) {
@@ -754,7 +813,7 @@ function hojaDoc(d) {
     el('div.pila', {}, el('button.btn.pri', {onclick: async () => { for (const k in c) d[k] = c[k].value.trim(); d.titulo ||= titulo(d.archivo); if (CON) d.confirmar = conf.checked; delete d._n; await mover(d, ar.value); cerrarHoja(); pintar(); avisar('Datos guardados'); }}, 'Guardar datos'),
       d.sol === 'rechazado' && el('button.btn', {onclick: async () => { cerrarHoja(); if (!d.srvArch) return eliminar(d); Object.assign(d, {srvMod: 'x', pend: false}); await guardar(d); avisar('Recuperando la versión vigente…'); sincronizar(true); }}, d.srvArch ? 'Volver a la versión vigente' : 'Descartar documento'), CON && el('button.btn', {onclick: () => hojaObservar(d, pagActual)}, 'Reportar un problema'), CON && (d.srvMod || d.sol) && el('button.btn', {onclick: () => { cerrarHoja(); ir('historial/' + d.id); }}, 'Historial de versiones'),
       CON && d.confirmar && d.srvMod && el('button.btn', {onclick: () => { cerrarHoja(); ir('lecturas/' + d.id); }}, 'Ver quién lo leyó'), porLeerTexto().includes(d) && el('button.btn', {onclick: () => { cerrarHoja(); avisar('Leyendo el texto…', null, null, 0); ocrPendientes([d], (t, _, fin) => fin ? (avisar(t), pintar()) : t && avisar(t, null, null, 0)); }}, 'Leer texto del escaneado'),
-      el('button.btn', {onclick: () => { cerrarHoja(); compartirDoc(d); }}, 'Compartir o abrir con otra app'), el('button.btn', {onclick: () => { cerrarHoja(); const i = $('#in-reemplazo'); i.dataset.id = d.id; i.click(); }}, 'Reemplazar por versión nueva'), el('button.btn.mal', {onclick: () => eliminar(d)}, 'Eliminar')));
+      el('button.btn', {onclick: () => { cerrarHoja(); compartirDoc(d); }}, 'Compartir o abrir con otra app'), el('button.btn', {onclick: () => { cerrarHoja(); const i = $('#in-reemplazo'); i.dataset.id = d.id; i.click(); }}, 'Reemplazar por versión nueva'), convertible(d) && d.sol !== 'revision' && el('button.btn', {onclick: () => { cerrarHoja(); pasarAPdf([d]); }}, 'Convertir a PDF'), el('button.btn.mal', {onclick: () => eliminar(d)}, 'Eliminar')));
 }
 let destino = ''; // área desde la que se cargó
 let pendiente = null; // borrado con opción de deshacer
@@ -767,11 +826,13 @@ async function eliminar(d) {
 document.addEventListener('visibilitychange', () => document.hidden && pendiente?.());
 async function reemplazar(id, f) {
   const d = docs.find(x => x.id === id); if (!d || !f) return;
+  let orig = ''; const X = await conversor(), cl = X.clase(f.name), v = cl === 'office' ? await permisoConversor('Reemplazar sin convertir') : 'si'; if (hoja.open) cerrarHoja(); if (v === null) return;
+  if (cl && v === 'si') { avisar('Convirtiendo a PDF…', null, null, 0); try { orig = await huella(f); f = await X.aPdf(f, f.name, {JSZip: conZip, paso: pasoConv(t => avisar(t, null, null, 0))}); } catch (e) { console.warn(e); return avisar(`No se pudo convertir: ${motivoConv(e)}. Se mantiene la versión anterior.`, null, null, 9000); } }
   avisar('Leyendo la versión nueva…', null, null, 0);
   try {
     const {hash, crc, blob} = await preparar(f, f.name), t = tipo(f.name, blob.type); let x = {paginas: [], tam: null, mini: null}, fallo = false;
     try { x = await extraer(blob, t); } catch { fallo = true; }
-    const texto = x.paginas.join('\n'), tx = {id, paginas: x.paginas, medidas: x.tam}, y = {...d, titulo: d.titulo === titulo(d.archivo) ? titulo(f.name) : d.titulo, archivo: f.name, tipo: t, tam: blob.size, hash, crc, mini: x.mini, version: deducir(titulo(f.name), texto).version || '', vence: '', creado: Date.now(), mod: Date.now(), pend: !!CON, paginas: t === 'pdf' ? x.tam?.length || 0 : 0, sinTexto: t === 'pdf' && !fallo && texto.trim().length < 20, fallo, motivo: '', emitido: deducir(titulo(f.name), texto).emitido || ''};
+    const texto = x.paginas.join('\n'), tx = {id, paginas: x.paginas, medidas: x.tam}, y = {...d, titulo: d.titulo === titulo(d.archivo) ? titulo(f.name) : d.titulo, archivo: f.name, tipo: t, tam: blob.size, hash, crc, mini: x.mini, version: deducir(titulo(f.name), texto).version || '', vence: '', creado: Date.now(), mod: Date.now(), pend: !!CON, paginas: t === 'pdf' ? x.tam?.length || 0 : 0, sinTexto: t === 'pdf' && !fallo && texto.trim().length < 20, fallo, orig, motivo: '', emitido: deducir(titulo(f.name), texto).emitido || ''};
     if (esExterno(y)) { y.emitido ||= hoy(); const n = diasTipo(y.cat); y.vence = n ? enDias(y.emitido, n) : ''; } delete y._n; await escribir(await ops(y, blob, tx));
     delete d._n; delete y.ocr; delete d.ocr; Object.assign(d, y); textos.set(id, tx); const im = porLeerTexto().filter(x => x === d); if (im.length) ocrPendientes(im, (t, _, fin) => fin && avisar(t)); pintar(); avisar('Versión reemplazada. Completa qué cambió.'); hojaDoc(d);
   } catch { avisar('No se pudo reemplazar. Se mantiene la versión anterior.'); }
@@ -793,6 +854,7 @@ function vAjustes() {
     !CON && [el('h2', {}, 'Compartir áreas'), el('p.sec', {}, 'Crea un archivo solo con las áreas que elijas. Si después mandas otro, se actualiza lo que cambió y se retira lo que eliminaste.'), el('button.btn.todo', {onclick: () => hojaEnviar([])}, 'Enviar áreas a otra persona')],
     el('h2', {}, 'Áreas y departamentos'), listaAreas(), el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => hojaArea(null)}, 'Agregar área o departamento'),
     porLeerTexto().length > 0 && [el('h2', {}, 'Escaneados'), el('p.sec', {}, `Hay ${n_docs(porLeerTexto().length)} sin texto reconocido. Al leerlos se pueden encontrar por su contenido.`), (() => { const b = el('button.btn.todo', {onclick: () => { b.disabled = true; ocrPendientes(porLeerTexto(), (t, _, fin) => { if (t) b.textContent = t; if (fin) setTimeout(quieto, 1500); }); }}, 'Leer su texto'); return b; })()],
+    (() => { const l = docs.filter(d => convertible(d) && d.sol !== 'revision'); return l.length > 0 && [el('h2', {}, 'Documentos que no son PDF'), el('p.sec', {}, `Hay ${n_docs(l.length)} en Word, Excel, PowerPoint o foto. Al convertirlos se conservan su área, tipo y datos, y luego hay que publicarlos.` + (CON && aj.control?.aprobacion ? ' Los de Worldfine vuelven a pasar por aprobación.' : '') + (CON && l.some(d => d.confirmar) ? ' Los que piden «Leí y entendí» deberán confirmarse de nuevo.' : '')), el('button.btn.todo', {onclick: () => pasarAPdf(l)}, 'Convertir todos a PDF')]; })(),
     el('h2', {}, 'Documentos de terreno'), el('p.sec', {}, 'Los que cada equipo debe fotografiar antes de bajar.'), el('button.btn.todo', {onclick: hojaFormatos}, 'Editar la lista'),
     el('h2', {}, 'Tipos de documento'), el('p.sec', {}, 'Sus palabras clave deciden cómo se clasifica cada documento al cargarlo.'), listaOrden('cats', cats, hojaCat), el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => hojaCat(null)}, 'Agregar tipo')],
     el('h2', {}, 'Vista'), el('p.sec', {}, 'Muestra los mismos datos con otra distribución. Se guarda solo en este equipo.'), el('div.fila', {}, [['auto', 'Automática'], ['celular', 'Celular'], ['pc', 'Computador']].map(([k, n]) => el('button.chip', {'aria-pressed': String(aj.modo === k), onclick: () => aj.modo !== k && cambiarModo(k)}, n))),
@@ -1111,7 +1173,7 @@ async function borrarDelTelefono(todo) { // documentos que vinieron de la nube
   for (const c of await todos('docs')) if (todo || c.srvMod) await escribir(['docs', 'archivos', 'textos'].map(s => [s, null, c.id]));
   docs = todo ? [] : docs.filter(d => !d.srvMod); const ids = new Set(docs.map(d => d.id)); for (const k of textos.keys()) if (!ids.has(k)) textos.delete(k);
 }
-const META = {titulo: '', archivo: '', cat: 'otros', version: '', mina: '', lugar: '', vence: '', notas: '', paginas: 0, sinTexto: false, fallo: false, crc: 0, creado: 0, confirmar: false, ocr: false, codigo: '', origen: '', emitido: '', responsable: '', motivo: ''};
+const META = {titulo: '', archivo: '', cat: 'otros', version: '', mina: '', lugar: '', vence: '', notas: '', paginas: 0, sinTexto: false, fallo: false, crc: 0, creado: 0, confirmar: false, ocr: false, codigo: '', origen: '', emitido: '', responsable: '', motivo: '', orig: ''};
 const leerMeta = m => Object.fromEntries(Object.entries(META).map(([k, v]) => [k, typeof m?.[k] === typeof v ? m[k] : v]));
 const datosDe = f => { const m = leerMeta(f.meta); return {...m, titulo: m.titulo || titulo(m.archivo), tipo: tipo(m.archivo), area: f.area, hash: f.hash, tam: +f.tam || 0, srvMod: f.mod, srvArch: {archivo: f.archivo, indice: f.indice, hash: f.hash, area: f.area}, mod: Date.parse(f.mod) || 0, pend: false, nuevo: false, aprob: f.aprob || null, sol: undefined, solArch: undefined, comentario: undefined}; };
 
@@ -2238,7 +2300,7 @@ if ('serviceWorker' in navigator) {
 async function recibirCompartidos() {
   const c = await caches.open('carpeta-terreno-compartido'), fs = [];
   for (const k of await c.keys()) { const r = await c.match(k); fs.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-nombre') || 'Archivo'), {type: r.headers.get('content-type') || ''})); }
-  if (fs.length && !(CON && sinAcceso())) { await cargar(fs); for (const k of await c.keys()) await c.delete(k); }
+  const ar = sessionStorage.getItem('cargaArea') || ''; sessionStorage.removeItem('cargaArea'); if (fs.length && !(CON && sinAcceso())) { await cargar(fs, ar ? {area: ar} : undefined); for (const k of await c.keys()) await c.delete(k); }
 }
 const compartido = new URLSearchParams(location.search).has('compartido');
 if (compartido) history.replaceState(null, '', location.pathname);

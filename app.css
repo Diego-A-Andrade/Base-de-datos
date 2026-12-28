@@ -399,3 +399,5 @@ html:not([data-modo=pc]) .solo-pc{display:none!important}
 [data-modo=pc] #aviso{left:calc(var(--ml) + 32px);bottom:24px}
 @media(max-width:1240px){[data-modo=pc] .dosc:not(.parejas){grid-template-columns:minmax(0,1fr) 300px;gap:0 26px}[data-modo=pc] body{--ml:242px}[data-modo=pc] .con-lista #visor{left:calc(var(--ml) + 280px)}#lado{width:280px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
+
+.enl{appearance:none;border:0;background:none;padding:6px 0;font:inherit;font-weight:600;color:var(--azul,inherit);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
