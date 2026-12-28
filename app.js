@@ -52,9 +52,13 @@ function avisar(texto, accion, fn, ms = 4000) {
   aviso.hidden = false;
   if (ms) tAviso = setTimeout(() => aviso.hidden = true, ms);
 }
-function abrirHoja(...c) { hoja.oncancel = null; hoja.replaceChildren(el('div.int', {}, ...c)); if (!hoja.open) hoja.showModal(); hoja.scrollTop = 0; }
+let desdeFuera = false, escrito = false; // dónde empezó el toque y si hay algo escrito en la ventana
+function abrirHoja(...c) { hoja.oncancel = null; desdeFuera = escrito = false; hoja.replaceChildren(el('div.int', {}, ...c)); if (!hoja.open) hoja.showModal(); hoja.scrollTop = 0; }
 const cerrarHoja = () => hoja.open && hoja.close();
-hoja.addEventListener('click', e => { if (e.target === hoja && !hoja.dataset.fija) cerrarHoja(); });
+// Tocar afuera cierra, pero no al soltar ahí una selección de texto que empezó adentro, ni si se perdería algo escrito
+hoja.addEventListener('pointerdown', e => { desdeFuera = e.target === hoja; });
+hoja.addEventListener('input', () => { escrito = true; });
+hoja.addEventListener('click', e => { if (e.target === hoja && desdeFuera && !escrito && !hoja.dataset.fija) cerrarHoja(); });
 hoja.addEventListener('cancel', e => { if (hoja.dataset.fija) e.preventDefault(); });
 const cargarScript = src => cargarScript[src] ??= new Promise((ok, mal) => document.head.append(el('script', {src, onload: ok, onerror: () => { delete cargarScript[src]; mal(new Error('No cargó ' + src)); }})));
 
@@ -1696,7 +1700,8 @@ async function importarTrab(f) {
 /* ---------- personal en mina ---------- */
 // Sin GPS bajo tierra: cada persona (o quien va a cargo) marca entrada, sector y salida. Las marcas sin señal esperan en el teléfono.
 let sin24 = false, enviandoMina = null, verSalidos = false;
-const minas = () => { const l = cfg('minas').filter(m => m && m.id && m.nombre); return l.length ? l : CFG_BASE.minas; }, laMina = id => minas().find(m => m.id === id) || {id, nombre: 'Otra mina', sectores: []};
+// Las minas eliminadas quedan con "baja": no se pueden elegir, pero el registro conserva su nombre
+const todasMinas = () => { const l = cfg('minas').filter(m => m && m.id && m.nombre); return l.length ? l : CFG_BASE.minas; }, minas = () => todasMinas().filter(m => !m.baja), laMina = id => todasMinas().find(m => m.id === id) || {id, nombre: 'Otra mina', sectores: []};
 const unidas = (a, b) => a === b || !!(laMina(a).une && laMina(a).une === laMina(b).une);
 const conMina = () => !!CON && !sin24 && !!aj.mina; // falso si falta la actualización 2.4 en Supabase
 const colaMina = () => (aj.minaCola || []).filter(m => m.por === ses?.id);
@@ -1776,11 +1781,11 @@ function vMina() {
 }
 function mapaMinas(d) { // esquema: superficie arriba, portal y sectores hacia abajo
   const grupos = []; for (const m of [...minas(), ...[...new Set(d.map(x => x.mina))].filter(id => !minas().some(m => m.id === id)).map(laMina)]) { const g = m.une && grupos.find(g => g[0].une === m.une); g ? g.push(m) : grupos.push([m]); }
-  return el('div.mapa', {role: 'group', 'aria-label': 'Esquema de las minas'}, grupos.map(g => el('div.macizo' + (g.length > 1 ? '.unidas' : ''), {style: {'--k': g.length}}, g.map(m => {
+  return el('div.mapa', {role: 'group', 'aria-label': 'Esquema de las minas'}, grupos.map(g => el('div.macizo' + (g.length > 1 ? '.unidas' : '') + (g.length > 2 ? '.varias' : ''), {style: {'--k': g.length}}, g.map(m => {
     const l = d.filter(x => x.mina === m.id), otros = [...new Map(l.filter(x => x.sector && !m.sectores.some(s => norm(s) === norm(x.sector))).map(x => [norm(x.sector), x.sector])).values()].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})), sin = l.filter(x => !x.sector);
     const nodo = (t, q1) => el('li', {}, el('button' + (q1.length ? '.' + (peor(q1) || 'bien') : ''), {disabled: !q1.length, 'aria-label': `${t}: ${personas(q1.length)}`, onclick: () => abrirHoja(el('h2', {}, t), el('p', {}, m.nombre), el('ul.adentro', {}, q1.map(x => { const [c, tx] = plazo(x); return el('li', {}, el('button', {onclick: () => hojaPersona(x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, `desde ${horaDe(x.entro)}`)), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, tx))); })), el('div.pila', {}, el('button.btn', {onclick: cerrarHoja}, 'Cerrar')))}, el('i', {}, q1.length ? String(q1.length) : ''), el('span', {}, t)));
     return el('section', {}, el('div.boca', {}, ico('mina'), el('b', {}, m.nombre), m.nota && el('span', {}, m.nota)), el('ol', {}, [...m.sectores, ...otros].map(s => nodo(s, l.filter(x => norm(x.sector) === norm(s)))), (sin.length > 0 || !(m.sectores.length + otros.length)) && nodo('Sin indicar sector', sin)));
-  }), g.length > 1 && el('p.galeria', {}, 'Conectadas bajo tierra'))));
+  }), g.length > 1 && el('p.galeria', {}, g.length > 2 ? 'Conectadas' : 'Conectadas bajo tierra'))));
 }
 
 /* marcar */
@@ -1827,10 +1832,29 @@ function hojaPersona(x) {
   abrirHoja(el('h2', {}, x.nombre), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, t), el('dl.ficha', {}, dd('Dónde', [laMina(x.mina).nombre, x.sector].filter(Boolean).join(', ')), dd('Entró', `${horaDe(x.entro)}, hace ${durar(Date.now() - Date.parse(x.entro))}`), dd('Salida estimada', x.regreso && horaDe(x.regreso)), dd('Última marca', `${horaDe(x.hora)}${x.por_nombre ? `, por ${x.por_nombre}` : ''}`), dd('Área', nombreLargo(x.area))),
     x.falta && el('p.mal', {}, 'Esta marca aún no se envía.'), el('div.pila', {}, el('button.btn.pri', {onclick: () => hojaSacar([x])}, 'Marcar salida'), el('button.btn', {onclick: () => hojaMover([x])}, 'Cambiar sector u hora'), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
 }
-function hojaMinas() { // cada sector en una línea, de arriba hacia abajo
-  const l = minas().map(m => ({m, n: el('input', {type: 'text', value: m.nombre, maxlength: 40}), t: el('input', {type: 'text', value: m.nota || '', maxlength: 60, placeholder: 'Dónde hay internet'}), s: el('textarea', {rows: Math.max(3, m.sectores.length + 1), placeholder: 'Un sector por línea'}, m.sectores.join('\n'))}));
-  abrirHoja(el('h2', {}, 'Minas y sectores'), el('p.sec', {}, 'Escribe un sector por línea, en el orden en que se bajan. Aparecen en el esquema y como sugerencias al marcar.'), l.map(x => el('div.unamina', {}, el('label.c', {}, 'Mina', x.n), el('label.c', {}, 'Señal', x.t), el('label.c', {}, 'Sectores', x.s))),
-    el('div.pila', {}, el('button.btn.pri', {onclick: async () => { if (l.some(x => !x.n.value.trim())) return l.find(x => !x.n.value.trim()).n.focus(); await guardarCfg('minas', l.map(x => ({...x.m, nombre: x.n.value.trim(), nota: x.t.value.trim(), sectores: x.s.value.split('\n').map(y => y.trim().slice(0, 60)).filter((y, i, a) => y && a.findIndex(z => norm(z.trim()) === norm(y)) === i).slice(0, 40)}))); cerrarHoja(); quieto(); avisar('Lista guardada. Publícala para que la reciban todos.'); }}, 'Guardar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+function hojaMinas() {
+  abrirHoja(el('h2', {}, 'Minas y sectores'), el('ul.adentro', {}, minas().map(m => { const con = minas().filter(x => x.id !== m.id && unidas(x.id, m.id)).map(x => x.nombre), n = m.sectores.length;
+    return el('li', {}, el('button', {onclick: () => hojaMina(m)}, el('span', {}, el('b', {}, m.nombre), el('span.sec', {}, `${n ? `${n} sector${n > 1 ? 'es' : ''}` : 'Sin sectores'}${con.length ? `. Conectada con ${con.join(' y ')}` : ''}`)), ico('sigue'))); })),
+    CON && aj.cfg?.minas?.pend && el('p.envio.falta', {}, 'Hay cambios sin publicar. Cierra esta ventana y toca Publicar para que los reciban todos.'),
+    el('div.pila', {}, el('button.btn.pri', {onclick: () => hojaMina()}, 'Agregar mina'), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
+}
+async function guardarMinas(l) { await guardarCfg('minas', l); quieto(); hojaMinas(); }
+function hojaMina(m) { // sectores: uno por línea, de arriba hacia abajo
+  const nueva = !m; m ||= {id: 'm' + uid(), nombre: '', nota: '', sectores: []}; const otras = minas().filter(x => x.id !== m.id), con = otras.find(x => unidas(x.id, m.id));
+  const n = el('input', {type: 'text', value: m.nombre, maxlength: 40, autocomplete: 'off'}), t = el('input', {type: 'text', value: m.nota || '', maxlength: 60, placeholder: 'Internet solo en el portal', autocomplete: 'off'}), s = el('textarea', {rows: Math.min(12, Math.max(4, m.sectores.length + 1)), placeholder: 'Un sector por línea'}, m.sectores.join('\n')), u = el('select', {}, el('option', {value: ''}, 'Ninguna'), otras.map(x => el('option', {value: x.id, selected: x === con}, x.nombre))), e = el('p.mal', {role: 'alert'});
+  const guardar = async () => {
+    const nombre = n.value.trim(); if (!nombre) { e.textContent = 'Escribe el nombre de la mina.'; return n.focus(); } if (otras.some(x => norm(x.nombre) === norm(nombre))) { e.textContent = 'Ya hay una mina con ese nombre.'; return n.focus(); }
+    const v = {...m, nombre, nota: t.value.trim(), sectores: s.value.split('\n').map(y => y.trim().slice(0, 60)).filter((y, i, a) => y && a.findIndex(z => norm(z) === norm(y)) === i).slice(0, 40)}, l = todasMinas().map(x => ({...x})); let g = m.une || '';
+    if (u.value !== (con?.id || '')) { const o = l.find(x => x.id === u.value); g = o ? (o.une ||= o.id) : ''; } if (g) v.une = g; else delete v.une;
+    await guardarMinas(nueva ? [...l, v] : l.map(x => x.id === m.id ? v : x));
+  };
+  abrirHoja(el('h2', {}, nueva ? 'Mina nueva' : 'Editar mina'), el('label.c', {}, 'Nombre', n), el('label.c', {}, 'Sectores, uno por línea y en el orden en que se bajan', s), otras.length > 0 && el('label.c', {}, 'Conectada bajo tierra con', u), el('label.c', {}, 'Dónde hay internet (opcional)', t), e,
+    el('div.pila', {}, el('button.btn.pri', {onclick: guardar}, nueva ? 'Agregar' : 'Guardar'), !nueva && el('button.btn.mal', {onclick: () => hojaBorrarMina(m)}, 'Eliminar mina'), el('button.btn', {onclick: hojaMinas}, 'Cancelar')));
+}
+function hojaBorrarMina(m) {
+  const d = dentroMina().filter(x => x.mina === m.id), no = d.length ? `Figura${d.length > 1 ? 'n' : ''} dentro: ${nombresDe(d)}. Marca primero su salida.` : minas().length < 2 ? 'Es la única mina. Agrega otra antes de eliminarla.' : '';
+  abrirHoja(el('h2', {}, no ? 'No se puede eliminar todavía' : `¿Eliminar ${m.nombre}?`), el('p', {}, no || 'Ya no se podrá marcar entrada en ella. El registro de entradas y salidas anteriores se conserva.'),
+    el('div.pila', {}, !no && el('button.btn.mal', {onclick: () => guardarMinas(todasMinas().map(x => x.id === m.id ? {...x, baja: true, une: undefined} : x))}, 'Eliminar mina'), el('button.btn', {onclick: () => hojaMina(m)}, 'Volver')));
 }
 
 /* registro para jefatura */
