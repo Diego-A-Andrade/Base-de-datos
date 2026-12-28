@@ -1,3 +1,11 @@
+@font-face{font-family:Arial;font-weight:400;font-style:normal;src:local("Arial"),url(LiberationSans-Regular.ttf)}
+@font-face{font-family:Arial;font-weight:700;font-style:normal;src:local("Arial Bold"),url(LiberationSans-Bold.ttf)}
+@font-face{font-family:Arial;font-weight:400;font-style:italic;src:local("Arial Italic"),url(LiberationSans-Italic.ttf)}
+@font-face{font-family:Arial;font-weight:700;font-style:italic;src:local("Arial Bold Italic"),url(LiberationSans-BoldItalic.ttf)}
+@font-face{font-family:Calibri;font-weight:400;font-style:normal;src:local("Calibri"),url(carlito-latin-400-normal.woff2)}
+@font-face{font-family:Calibri;font-weight:700;font-style:normal;src:local("Calibri Bold"),url(carlito-latin-700-normal.woff2)}
+@font-face{font-family:Calibri;font-weight:400;font-style:italic;src:local("Calibri Italic"),url(carlito-latin-400-italic.woff2)}
+@font-face{font-family:Calibri;font-weight:700;font-style:italic;src:local("Calibri Bold Italic"),url(carlito-latin-700-italic.woff2)}
 @font-face{font-family:Barlow;font-weight:400;src:url(barlow-latin-400-normal.woff2)}
 @font-face{font-family:Barlow;font-weight:600;src:url(barlow-latin-600-normal.woff2)}
 @font-face{font-family:BarlowSC;font-weight:600;src:url(barlow-semi-condensed-latin-600-normal.woff2)}
@@ -165,7 +173,8 @@ body.visor #nav{display:none}
 .texto{flex:1;overflow:auto;background:#fff;color:#14202a;padding:16px;color-scheme:light}
 .texto pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.5 Barlow,sans-serif;margin:0}
 .docx-wrapper{background:none!important;padding:0!important;display:block!important}
-.docx-wrapper>section.docx{box-shadow:none!important;padding:0!important;margin:0 0 20px!important;width:auto!important;min-height:0!important;overflow-x:auto}
+.word{position:absolute;left:0;top:0;width:max-content;visibility:hidden}
+section.docx{margin:0!important;box-shadow:none!important;flex:none!important;background:#fff;color:#000;color-scheme:light;transform-origin:0 0;text-align:left}section.docx>header,section.docx>footer,section.docx>article{display:flow-root}section.docx img{max-width:none}.docx{hyphens:manual!important}
 .texto img{max-width:100%;height:auto}
 .xl{flex:1;overflow:auto;background:#fff;color:#14202a}
 .xl table{border-collapse:collapse;font-size:15px;line-height:1.3;table-layout:fixed}

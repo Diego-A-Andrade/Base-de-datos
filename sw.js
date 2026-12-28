@@ -1,6 +1,6 @@
 // Guarda la app completa en el teléfono para que abra sin señal.
 // Al publicar cambios, sube el número de VERSION.
-const VERSION = '2.8.0';
+const VERSION = '2.9.0';
 const PREFIJO = 'carpeta-terreno-';
 const CACHE = PREFIJO + VERSION;
 const LECTOR = 'carpeta-terreno-lector'; // lector de escaneados: se guarda la primera vez que se usa
@@ -10,6 +10,7 @@ const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'escaner.js', 'reportes.js'
   'pdf.min.mjs', 'pdf.worker.min.mjs', 'jszip.min.js', 'docx-preview.min.js',
   'barlow-latin-400-normal.woff2', 'barlow-latin-600-normal.woff2',
   'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2',
+  'carlito-latin-400-normal.woff2', 'carlito-latin-400-italic.woff2', 'carlito-latin-700-normal.woff2', 'carlito-latin-700-italic.woff2',
   'FoxitDingbats.pfb', 'FoxitFixed.pfb', 'FoxitFixedBold.pfb', 'FoxitFixedBoldItalic.pfb', 'FoxitFixedItalic.pfb',
   'FoxitSerif.pfb', 'FoxitSerifBold.pfb', 'FoxitSerifBoldItalic.pfb', 'FoxitSerifItalic.pfb', 'FoxitSymbol.pfb',
   'LiberationSans-Regular.ttf', 'LiberationSans-Bold.ttf', 'LiberationSans-Italic.ttf', 'LiberationSans-BoldItalic.ttf'];

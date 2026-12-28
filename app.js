@@ -898,6 +898,98 @@ class Hojas { // páginas con zoom de dos dedos y dibujo solo de lo visible
   }
   fin() { this.obs.disconnect(); this.ro.disconnect(); clearTimeout(this.t); for (const i of [...this.vivas.keys()]) this.suelta(i); }
 }
+/* ---------- Word como páginas ---------- */
+// El lector de Word no trata bien varias cosas de los procedimientos reales. Aquí se ordena el archivo antes de dibujarlo:
+// los saltos quedan siempre al final de un párrafo, cada sección lleva su encabezado y los números de página se calculan.
+const N_PAG = '\uE001', N_TOT = '\uE002';
+async function ordenarWord(blob) {
+  const z = await leerZipOffice(blob), lee = async f => z.file(f) ? parseXml(await z.file(f).async('string')) : null, dom = await lee('word/document.xml'), W = dom.documentElement.namespaceURI, cuerpo = porTag(dom, 'body')[0];
+  const at = (n, k) => n?.getAttributeNS(W, k) || n?.getAttribute('w:' + k) || '', hijo = (n, t) => [...(n?.children || [])].find(c => c.localName === t), vale = n => n && !/^(0|false|off)$/.test(at(n, 'val'));
+  const crea = (t, a = {}, ...h) => { const n = dom.createElementNS(W, 'w:' + t); for (const k in a) n.setAttributeNS(W, 'w:' + k, a[k]); n.append(...h); return n; };
+  const estilos = await lee('word/styles.xml'), ajustesW = await lee('word/settings.xml'), nums = await lee('word/numbering.xml'), paresImpares = ajustesW && vale(porTag(ajustesW, 'evenAndOddHeaders')[0]);
+  const lista = estilos ? porTag(estilos, 'style').filter(x => at(x, 'type') === 'paragraph') : [], normal = at(lista.find(x => /^(1|true)$/.test(at(x, 'default'))), 'styleId'), conSalto = new Set();
+  for (const x of lista) { const s = hijo(hijo(x, 'pPr'), 'pageBreakBefore'); if (s) { if (vale(s)) conSalto.add(at(x, 'styleId')); s.remove(); } }
+  const pPr = p => { let x = hijo(p, 'pPr'); if (!x) { x = p.ownerDocument.createElementNS(W, 'w:pPr'); p.prepend(x); } return x; };
+  const base = x => { if (normal) for (const p of porTag(x, 'p')) if (p.namespaceURI === W && !hijo(hijo(p, 'pPr'), 'pStyle')) { const e = x.createElementNS(W, 'w:pStyle'); e.setAttributeNS(W, 'w:val', normal); pPr(p).prepend(e); } };
+
+  /* encabezados y pies: los que faltan son los de la sección anterior */
+  const secs = porTag(dom, 'sectPr').filter(x => x.parentNode.localName !== 'sectPrChange'); let previas = {};
+  for (const s of secs) {
+    const mias = {}; for (const r of [...s.children].filter(x => /^(header|footer)Reference$/.test(x.localName))) { const k = r.localName + at(r, 'type'); if (at(r, 'type') === 'even' && !paresImpares) r.remove(); else mias[k] = r; }
+    for (const k in previas) if (!mias[k]) { const r = previas[k].cloneNode(true); s.prepend(r); mias[k] = r; } previas = mias;
+  }
+  for (const f of Object.keys(z.files).filter(f => /^word\/(header|footer)\d*\.xml$/.test(f))) {
+    const x = await lee(f); base(x);
+    const pone = (ts, instr) => { const m = /^\s*(PAGE|NUMPAGES)\b/i.exec(instr); if (m) ts.forEach((t, i) => { t.textContent = i ? '' : m[1].toUpperCase() === 'PAGE' ? N_PAG : N_TOT; }); };
+    for (const s of porTag(x, 'fldSimple')) pone(porTag(s, 't'), at(s, 'instr'));
+    let c = null; for (const n of [...x.getElementsByTagName('*')]) if (n.localName === 'fldChar') { const t = at(n, 'fldCharType'); if (t === 'begin') c = {i: '', ts: [], r: false, sobre: c}; else if (c && t === 'separate') c.r = true; else if (c && t === 'end') { pone(c.ts, c.i); c = c.sobre; } } else if (c && n.localName === 'instrText' && !c.r) c.i += n.textContent; else if (c?.r && n.localName === 't') c.ts.push(n);
+    z.file(f, new XMLSerializer().serializeToString(x));
+  }
+
+  /* saltos de página */
+  for (let s; (s = hijo(cuerpo, 'sdt'));) s.replaceWith(...(hijo(s, 'sdtContent')?.children || []));
+  base(dom); const CONT = new Set(['t', 'drawing', 'pict', 'object', 'sym', 'noBreakHyphen', 'footnoteReference']), esSalto = n => n.localName === 'lastRenderedPageBreak' || (n.localName === 'br' && at(n, 'type') === 'page');
+  const tieneAlgo = n => [...n.getElementsByTagName('*')].some(x => CONT.has(x.localName)), br = () => crea('r', {}, crea('br', {type: 'page'})), secDe = p => hijo(hijo(p, 'pPr'), 'sectPr');
+  const cortarAntes = n => { const a = n.previousElementSibling; if (!a) return; if (a.localName === 'p' && !secDe(a)) a.append(br()); else n.before(crea('p', {}, crea('pPr', {}, ...(normal ? [crea('pStyle', {val: normal})] : []), crea('spacing', {before: '0', after: '0', line: '20', lineRule: 'exact'})), br())); };
+  const sangria = pr => { // la continuación de un paso numerado conserva la sangría, pero no repite el número
+    let num = hijo(pr, 'numPr'); const propio = num; for (let id = at(hijo(pr, 'pStyle'), 'val'), v = 0; !num && id && v < 9; v++) { const e = lista.find(x => at(x, 'styleId') === id); num = hijo(hijo(e, 'pPr'), 'numPr'); id = at(hijo(e, 'basedOn'), 'val'); } if (!num) return;
+    const id = at(hijo(num, 'numId'), 'val'), niv = at(hijo(num, 'ilvl'), 'val') || '0', abs = nums && at(hijo(porTag(nums, 'num').find(x => at(x, 'numId') === id), 'abstractNumId'), 'val'), lvl = nums && [...(porTag(nums, 'abstractNum').find(x => at(x, 'abstractNumId') === abs)?.children || [])].find(x => x.localName === 'lvl' && at(x, 'ilvl') === niv), ind = hijo(hijo(lvl, 'pPr'), 'ind'), izq = at(hijo(pr, 'ind'), 'left') || at(hijo(pr, 'ind'), 'start') || at(ind, 'left') || at(ind, 'start') || '0';
+    propio?.remove(); hijo(pr, 'ind')?.remove(); pr.append(crea('numPr', {}, crea('ilvl', {val: '0'}), crea('numId', {val: '0'})), crea('ind', {left: izq, firstLine: '0'}));
+  };
+  let limpio = true, n = cuerpo.firstElementChild;
+  while (n) {
+    if (n.localName === 'tbl') {
+      const filas = [...n.children].filter(x => x.localName === 'tr'), abre = f => { for (const x of f.getElementsByTagName('*')) { if (x.localName === 'lastRenderedPageBreak') return true; if (CONT.has(x.localName)) return false; } return false; };
+      const k = filas.findIndex((f, i) => (i || !limpio) && abre(f) && !porTag(f, 'vMerge').some(v => at(v, 'val') !== 'restart')); for (const x of k >= 0 ? porTag(filas[k], 'lastRenderedPageBreak') : []) x.remove();
+      if (k === 0) { cortarAntes(n); limpio = true; continue; }
+      if (k > 0) { const t = n.cloneNode(false), tit = []; for (const f of filas.slice(0, k)) { if (!vale(hijo(hijo(f, 'trPr'), 'tblHeader'))) break; tit.push(f.cloneNode(true)); } if (tit.length < k) { t.append(...[...n.children].filter(x => /^tbl(Pr|Grid)$/.test(x.localName)).map(x => x.cloneNode(true)), ...tit, ...filas.slice(k)); n.after(t); cortarAntes(t); limpio = true; n = t; continue; } }
+      limpio = false;
+    } else if (n.localName === 'p') {
+      const pr = pPr(n), directo = hijo(pr, 'pageBreakBefore'); if ((directo ? vale(directo) : conSalto.has(at(hijo(pr, 'pStyle'), 'val'))) && !limpio) { cortarAntes(n); limpio = true; } directo?.remove();
+      let antes = false, corte = null; for (const x of n.getElementsByTagName('*')) { if (esSalto(x) && porTag(n, 'txbxContent').every(t => !t.contains(x))) { corte = x; break; } if (CONT.has(x.localName)) antes = true; }
+      if (corte) {
+        const fijo = corte.localName === 'br', run = corte.parentNode, directa = run.localName === 'r' && run.parentNode === n;
+        if (!antes) { corte.remove(); if (!limpio) { cortarAntes(n); limpio = true; } if (fijo && !tieneAlgo(n) && !secDe(n) && ![...n.getElementsByTagName('*')].some(esSalto)) { const s = n.nextElementSibling; n.remove(); n = s; } continue; }
+        if (!directa) { corte.remove(); continue; }
+        const p2 = n.cloneNode(false), q2 = pr.cloneNode(true), r2 = run.cloneNode(false), rp = hijo(run, 'rPr'); if (rp) r2.append(rp.cloneNode(true)); while (corte.nextSibling) r2.append(corte.nextSibling); corte.remove(); p2.append(q2, r2); while (run.nextSibling) p2.append(run.nextSibling);
+        hijo(pr, 'sectPr')?.remove(); const queda = tieneAlgo(p2) || secDe(p2); n.append(br()); limpio = true; if (queda) { sangria(q2); q2.append(crea('spacing', {before: '0', after: at(hijo(q2, 'spacing'), 'after') || '0', ...(at(hijo(q2, 'spacing'), 'line') && {line: at(hijo(q2, 'spacing'), 'line'), lineRule: at(hijo(q2, 'spacing'), 'lineRule') || 'auto'})})); [...q2.children].find(x => x.localName === 'spacing' && x !== q2.lastElementChild)?.remove(); n.after(p2); n = p2; continue; }
+      } else if (tieneAlgo(n)) limpio = false;
+      const s = secDe(n); if (s) { const sig = secs[secs.indexOf(s) + 1] || secs[secs.findIndex(x => x.isEqualNode(s)) + 1]; if (sig && at(hijo(sig, 'type'), 'val') !== 'continuous') { n.append(br()); limpio = true; } }
+    }
+    n = n.nextElementSibling;
+  }
+  /* párrafos seguidos del mismo estilo, sin espacio entre ellos cuando el estilo lo pide */
+  const junto = p => { const pr = hijo(p, 'pPr'), d = hijo(pr, 'contextualSpacing'); if (d) return vale(d); for (let id = at(hijo(pr, 'pStyle'), 'val'), v = 0; id && v < 9; v++) { const e = lista.find(x => at(x, 'styleId') === id), c = hijo(hijo(e, 'pPr'), 'contextualSpacing'); if (c) return vale(c); id = at(hijo(e, 'basedOn'), 'val'); } return false; };
+  const espacio = (p, k) => { const pr = pPr(p); let e = hijo(pr, 'spacing'); if (!e) pr.append(e = crea('spacing')); e.setAttributeNS(W, 'w:' + k, '0'); e.removeAttributeNS(W, k + 'Autospacing'); }, estiloDe = p => at(hijo(hijo(p, 'pPr'), 'pStyle'), 'val');
+  for (const p of porTag(dom, 'p')) { const q1 = p.nextElementSibling; if (q1?.localName === 'p' && estiloDe(p) === estiloDe(q1)) { if (junto(p)) espacio(p, 'after'); if (junto(q1)) espacio(q1, 'before'); } }
+  z.file('word/document.xml', new XMLSerializer().serializeToString(dom)); if (estilos) z.file('word/styles.xml', new XMLSerializer().serializeToString(estilos));
+  return z.generateAsync({type: 'blob'});
+}
+function partirHoja(sec) { // lo que no cabe pasa a otra hoja con el mismo encabezado; un exceso pequeño se deja
+  const out = [sec];
+  for (let s = sec, v = 0; v < 300; v++) {
+    const alto = parseFloat(getComputedStyle(s).minHeight) || 0, arts = [...s.children].filter(x => x.localName === 'article'); if (!alto || !arts.length || s.offsetHeight <= alto * 1.08) break;
+    const y0 = s.getBoundingClientRect().top, fin = arts.at(-1).getBoundingClientRect().bottom - y0, lim = alto - (s.getBoundingClientRect().height - fin), bl = arts.flatMap(a => [...a.children]), abajo = x => x.getBoundingClientRect().bottom - y0;
+    let i = bl.findIndex(x => abajo(x) > lim + 1); if (i < 0) break; let b = bl[i];
+    if (b.localName === 'table') {
+      const fs = [...b.rows]; let k = fs.findIndex(f => abajo(f) > lim + 1); while (k > 0 && fs.slice(0, k).some((f, j) => [...f.cells].some(c => j + c.rowSpan > k))) k--;
+      if (k > 0) { const t = b.cloneNode(false); for (const c of b.children) if (c.localName === 'colgroup') t.append(c.cloneNode(true)); const tb = fs[k].parentNode === b ? t : t.appendChild(fs[k].parentNode.cloneNode(false)); tb.append(...fs.slice(k)); b.after(t); b = t; i++; } else if (!i) { b = bl[1]; i = 1; }
+    } else if (!i) { b = bl[1]; i = 1; }
+    if (!b) break; for (let k = bl.indexOf(b); k > 1 && /head|t[ií]?tulo/i.test(bl[k - 1].className); k--) b = bl[k - 1]; // un título no queda solo al final
+    const nueva = s.cloneNode(false); for (const x of [...s.children]) { if (x.localName !== 'article') { nueva.append(x.cloneNode(true)); continue; } if (x.contains(b)) { const a = x.cloneNode(false); while (b.nextSibling) a.append(b.nextSibling); a.prepend(b); nueva.append(a); } else if (b.compareDocumentPosition(x) & 4 || nueva.querySelector('article')) nueva.append(x); }
+    s.after(nueva); out.push(nueva); s = nueva;
+  }
+  return out;
+}
+async function hojasWord(blob, donde) {
+  await cargarScript('jszip.min.js'); await cargarScript('docx-preview.min.js'); const x = el('div.word', {}), estilos = el('div', {hidden: true}); donde.append(estilos, x);
+  const listo = await ordenarWord(blob).catch(e => { console.warn('Word sin ordenar', e); return blob; });
+  await docx.renderAsync(listo, x, estilos, {ignoreLastRenderedPageBreak: false, renderAltChunks: false, experimental: false}); if (!x.textContent.trim() && !x.querySelector('img')) throw new Error('vacío');
+  await Promise.all([document.fonts?.ready, ...[...x.querySelectorAll('img')].map(i => i.decode().catch(() => {}))]);
+  const l = [...x.querySelectorAll('section.docx')].flatMap(partirHoja);
+  l.forEach((s, i) => { const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (/[\uE001\uE002]/.test(w.currentNode.data)) w.currentNode.data = w.currentNode.data.replaceAll(N_PAG, i + 1).replaceAll(N_TOT, l.length); });
+  return l;
+}
 let ladoDe = '', ladoTexto = '', ladoAlto = 0; // la lista conserva su filtro y su posición al pasar de un documento a otro
 function listaAlLado(d) {
   const desde = decodeURIComponent(pila.at(-2) || ''), [v, k] = desde.split('/'), orden = (x, y) => x.titulo.localeCompare(y.titulo, 'es', {numeric: true}), hallados = !desde && q.trim().length > 1 ? buscar(q).slice(0, 60).map(r => r.d) : null;
@@ -958,8 +1050,12 @@ async function vDoc(id, pag) {
       const h = new Hojas(cuerpo, [[im.naturalWidth, im.naturalHeight]], async () => [im], () => {}); limpiar.push(() => h.fin());
       inf.replaceChildren(el('span'), el('div.fila', {style: {gap: 0}}, boton('menos', 'Alejar', () => h.zoom(h.z / 1.5)), boton('suma', 'Acercar', () => h.zoom(h.z * 1.5)))); inf.hidden = false;
     } else if (d.tipo === 'docx') {
-      await cargarScript('jszip.min.js'); await cargarScript('docx-preview.min.js'); const x = el('div.texto', {}); cuerpo.replaceWith(x);
-      await docx.renderAsync(blob, x, null, {ignoreWidth: true, ignoreHeight: true, breakPages: false, renderAltChunks: false, experimental: false}); if (!x.innerText.trim() && !x.querySelector('img')) { x.replaceWith(cuerpo); throw new Error('vacío'); }
+      const secs = await hojasWord(blob, cuerpo); if (!vivo) return; const medidas = secs.map(x => [x.offsetWidth, Math.max(x.offsetHeight, x.scrollHeight)]), np = el('span.pag', {role: 'status', style: {display: 'grid', 'place-items': 'center'}}, `1 de ${secs.length}`);
+      const h = new Hojas(cuerpo, medidas, async () => null, () => { pagActual = h.pag; np.textContent = `${h.pag} de ${secs.length}`; }); limpiar.push(() => h.fin());
+      // Todas las páginas quedan puestas: la numeración del Word corre de una a otra. Al acercar solo cambia la escala.
+      h.obs.disconnect(); h.suelta = () => {}; h.caja.classList.add('docx-wrapper'); h.nodos.forEach((n, i) => n.replaceChildren(secs[i]));
+      h.medir = () => { Hojas.prototype.medir.call(h); const b = Math.min(h.an, 1100) * h.z; secs.forEach((x, i) => { x.style.transform = `scale(${b / medidas[i][0]})`; }); }; h.medir(); cuerpo.querySelector('.word').remove();
+      inf.replaceChildren(el('span', {style: {width: '96px'}}), np, el('div.fila', {style: {gap: 0}}, boton('menos', 'Alejar', () => h.zoom(h.z / 1.5)), boton('suma', 'Acercar', () => h.zoom(h.z * 1.5)))); inf.hidden = false; if (pag > 1) requestAnimationFrame(() => h.a(pag));
     } else if (d.tipo === 'xlsx') {
       const hs = await leerXlsx(blob); if (!vivo) return; const x = el('div.xl', {}), tabs = el('div.hojasxl', {});
       const ver = k => {
