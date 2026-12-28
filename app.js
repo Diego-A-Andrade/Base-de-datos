@@ -978,7 +978,7 @@ async function vDoc(id, pag) {
 const CON = (() => { const c = window.CONEXION || {}, url = (c.url || '').trim().replace(/\/+$/, ''), clave = (c.clave || '').trim(); return url && clave ? {url, clave} : null; })();
 const claveSecreta = CON && (/^sb_secret_/.test(CON.clave) || (() => { try { return JSON.parse(atob(CON.clave.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } })());
 let ses = CON ? await leer('ajustes', 'sesion') || null : null, ultimoIntento = 0, renovando = null;
-for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'mina', 'minaCola', 'ultimaMina', 'minaSectores']) aj[k] = await leer('ajustes', k);
+for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'mina', 'minaCola', 'ultimaMina']) aj[k] = await leer('ajustes', k);
 const sinc = {va: false, texto: '', hecho: 0, total: 0, espera: null, error: ''};
 const puedeEditar = () => !CON || !!(ses?.perfil?.activo && ses.perfil.editor), esJef = () => !!ses?.perfil?.jefatura, esAdmin = () => !!(ses?.perfil?.activo && ses.perfil.admin);
 const guardarSes = () => escribir([['ajustes', ses, 'sesion']]);
@@ -1118,7 +1118,7 @@ async function publicar() {
     const intento = async (nombre, fn) => { try { await fn(); return true; } catch (e) { if (sinRed(e) || ses.muerta) throw e; console.warn(e); malos.push(`${nombre}: ${motivo(e)}`); return false; } };
     for (const a of areas.filter(a => a.pend).sort((x, y) => !!x.padre - !!y.padre)) await intento(a.nombre, async () => { await subirFila('areas', {id: a.id, nombre: a.nombre, color: a.color, orden: a.orden, restringida: !!a.restringida, ...(!sin18() && {padre: a.padre || null})}); a.pend = false; a.srv = true; await escribir([['areas', a]]); });
     for (const c of cats.filter(c => c.pend)) await intento(c.nombre, async () => { await subirFila('tipos', {id: c.id, nombre: c.nombre, claves: c.claves || '', area: c.area || '', orden: c.orden, ...(!sin16 && c.dias !== undefined && {dias: c.dias, externo: !!c.externo})}); c.pend = false; c.srv = true; await escribir([['cats', c]]); });
-    for (const k of ['contactos', 'formatos', 'minas']) if (aj.cfg?.[k]?.pend) await intento({contactos: 'Contactos y radio', formatos: 'Documentos de terreno', minas: 'Minas y sectores'}[k], async () => { await subirFila('config', {id: k, valor: aj.cfg[k].valor}); aj.cfg[k].pend = false; await ajustar('cfg', aj.cfg); });
+    for (const k of ['contactos', 'formatos', 'minas']) if (aj.cfg?.[k]?.pend) await intento({contactos: 'Contactos y radio', formatos: 'Documentos de terreno', minas: 'Minas'}[k], async () => { await subirFila('config', {id: k, valor: aj.cfg[k].valor}); aj.cfg[k].pend = false; await ajustar('cfg', aj.cfg); });
     for (const [i, d] of l.entries()) {
       que.textContent = `${i + 1} de ${l.length}: ${d.titulo}`; barra.value = i;
       await intento(d.titulo, async () => {
@@ -1745,8 +1745,8 @@ async function importarTrab(f) {
 }
 
 /* ---------- personal en mina ---------- */
-// Sin GPS bajo tierra: cada persona (o quien va a cargo) marca entrada, sector y salida. Las marcas sin señal esperan en el teléfono.
-let sin24 = false, enviandoMina = null, verSalidos = false;
+// Sin GPS bajo tierra: cada persona (o quien va a cargo) marca su entrada y su salida. Las marcas sin señal esperan en el teléfono.
+let sin24 = false, enviandoMina = null, verFuera = true;
 // Las minas eliminadas quedan con "baja": no se pueden elegir, pero el registro conserva su nombre
 const todasMinas = () => { const l = cfg('minas').filter(m => m && m.id && m.nombre); return l.length ? l : CFG_BASE.minas; }, minas = () => todasMinas().filter(m => !m.baja), laMina = id => todasMinas().find(m => m.id === id) || {id, nombre: 'Otra mina', sectores: []};
 const unidas = (a, b) => a === b || !!(laMina(a).une && laMina(a).une === laMina(b).une);
@@ -1754,18 +1754,20 @@ const conMina = () => !!CON && !sin24 && !!aj.mina; // falso si falta la actuali
 const colaMina = () => (aj.minaCola || []).filter(m => m.por === ses?.id);
 function estadoMina() { // lo último que se sabe de cada persona, con lo marcado en este teléfono que falta enviar
   const m = new Map((aj.mina?.l || []).map(x => [x.clave, {...x}]));
-  for (const c of colaMina()) { const a = m.get(c.clave), dentro = a && a.tipo !== 'sale'; m.set(c.clave, {...a, clave: c.clave, persona: c.persona, nombre: c.nombre, area: a?.area || c.area, tipo: c.tipo, mina: c.mina, sector: c.sector, regreso: c.regreso, hora: c.hora, entro: dentro ? a.entro : c.tipo === 'sale' ? a?.entro : c.hora, mio: dentro ? a.mio : true, por_nombre: miNombre(), falta: true}); }
+  for (const c of colaMina()) { const a = m.get(c.clave), dentro = a && a.tipo !== 'sale'; m.set(c.clave, {...a, clave: c.clave, persona: c.persona, nombre: c.nombre, area: a?.area || c.area, tipo: c.tipo, mina: c.mina, hora: c.hora, entro: dentro ? a.entro : c.tipo === 'sale' ? a?.entro : c.hora, mio: dentro ? a.mio : true, por_nombre: miNombre(), falta: true}); }
   return [...m.values()].sort(porNombre);
 }
 const dentroMina = () => estadoMina().filter(x => x.tipo !== 'sale');
+function fueraMina() { // los trabajadores activos que no están dentro y las visitas que salieron hace poco
+  const e = new Map(estadoMina().map(x => [x.clave, x]));
+  return [...trabajadores().filter(t => t.activo && (!e.has(t.id) || e.get(t.id).tipo === 'sale')).map(t => ({clave: t.id, persona: t.id, nombre: t.nombre, area: t.area, ult: e.get(t.id)})),
+    ...[...e.values()].filter(x => x.tipo === 'sale' && !trabajadores().some(t => t.activo && t.id === x.clave)).map(x => ({clave: x.clave, persona: x.persona, nombre: x.nombre, area: x.area, ult: x}))].sort(porNombre);
+}
 const horaDe = t => { const d = new Date(t), h = d.toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit', hour12: false}), dia = diaDe(t); return dia === hoy() ? h : dia === enDias(hoy(), -1) ? `ayer ${h}` : dia === enDias(hoy(), 1) ? `mañana ${h}` : `${fecha(dia).slice(0, 5)} ${h}`; };
 const durar = ms => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} días`; };
-function plazo(x) { if (!x.regreso) return ['', 'Sin hora de salida']; const f = Date.parse(x.regreso) - Date.now(); return f < 0 ? ['roja', `Atrasado ${durar(-f)}`] : f <= 18e5 ? ['ambar', `Sale en ${durar(f)}`] : ['', 'En plazo']; }
-const peor = l => l.some(x => plazo(x)[0] === 'roja') ? 'roja' : l.some(x => plazo(x)[0] === 'ambar') ? 'ambar' : '';
 const personas = n => `${n} persona${n === 1 ? '' : 's'}`, nombresDe = l => { const n = l.map(x => x.nombre); return n.length > 3 ? `${n.slice(0, 2).join(', ')} y ${n.length - 2} más` : n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n.at(-1)}` : n[0] || ''; };
 const pideHora = (valor, extra) => el('input', {type: 'time', value: valor, required: true, ...extra});
 const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-function proxima(v) { const d = new Date(), [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); return d; } // la próxima vez que el reloj marque esa hora
 function pasada(v) { const d = new Date(), [h, m] = v.split(':').map(Number); if (v === hhmm(d)) return d; d.setHours(h, m, 0, 0); if (d > new Date()) d.setDate(d.getDate() - 1); return d; }
 
 async function marcarMina(l) { // guarda primero en el teléfono y después intenta enviar
@@ -1795,73 +1797,63 @@ const alDiaMina = () => navigator.onLine && !document.hidden && ses?.perfil?.act
 
 /* en el inicio y en Terreno */
 function tarjetaMina() {
-  if (!conMina()) return null; const d = dentroMina(), mios = d.filter(x => x.mio), c = peor(d), n = d.filter(x => plazo(x)[0] === 'roja').length;
-  const linea = el('a.linea' + (c === 'roja' ? '.mal' : ''), {href: '#mina'}, el('span', {}, n ? `En mina: ${personas(d.length)}, ${n} atrasada${n > 1 ? 's' : ''}` : d.length ? `En mina: ${personas(d.length)}` : 'Personal en mina'), ico('sigue'));
-  if (mios.length) {
-    const mn = [...new Set(mios.map(x => laMina(x.mina).nombre))], [c, t] = plazo(mios.find(x => plazo(x)[0] === peor(mios)) || mios[0]), r = mios.map(x => x.regreso).filter(Boolean).sort()[0];
-    return [el('div.enmina' + (c ? '.' + c : ''), {}, el('a', {href: '#mina'}, ico('mina'), el('span', {}, el('b', {}, `En ${mn.join(' y ')}`), el('span', {}, nombresDe(mios)), el('span', {}, `Desde ${horaDe(mios.map(x => x.entro).sort()[0])}${r ? `. Salida estimada ${horaDe(r)}` : ''}`)), c && el('span.luz.' + c, {}, t)),
-      lineaEnvio(mios), el('div.dosb', {}, el('button.btn', {onclick: () => hojaMover(mios)}, 'Cambiar sector'), el('button.btn.pri', {onclick: () => hojaSacar(mios)}, 'Marcar salida'))), d.length > mios.length && linea];
-  }
-  return linea;
+  if (!conMina()) return null; const d = dentroMina(), mios = d.filter(x => x.mio);
+  const linea = el('a.linea', {href: '#mina'}, el('span', {}, d.length ? `En mina: ${personas(d.length)}` : 'Personal en mina'), ico('sigue'));
+  if (!mios.length) return linea;
+  return [el('div.enmina', {}, el('a', {href: '#mina'}, ico('mina'), el('span', {}, el('b', {}, `En ${[...new Set(mios.map(x => laMina(x.mina).nombre))].join(' y ')}`), el('span', {}, nombresDe(mios)), el('span', {}, `Desde ${horaDe(mios.map(x => x.entro).sort()[0])}`))),
+    lineaEnvio(mios), el('button.btn.pri.todo', {onclick: () => hojaSacar(mios)}, 'Marcar salida')), d.length > mios.length && linea];
 }
 const lineaEnvio = l => l.some(x => x.falta) ? el('p.envio.falta', {role: 'status'}, el('b', {}, 'Sin enviar. '), 'Jefatura todavía no ve este cambio. Abre la app donde haya internet.') : colaMina().length ? null : el('p.envio', {}, ico('listo'), 'Enviado: jefatura ya lo ve.');
 
 /* tablero */
 function vMina() {
   if (!CON) return ir('', true);
-  const d = dentroMina(), fuera = estadoMina().filter(x => x.tipo === 'sale').sort((a, b) => b.hora.localeCompare(a.hora)), t = aj.mina?.t, mios = d.filter(x => x.mio), cola = colaMina();
+  const d = dentroMina(), fuera = fueraMina(), t = aj.mina?.t, mios = d.filter(x => x.mio), cola = colaMina();
   vista.append(el('div.banda', {}, cabecera('Personal en mina', boton('gira', 'Actualizar', async () => { try { await sincronizarMina(); avisar('Actualizado'); } catch (e) { avisar(sinRed(e) ? 'Sin internet. Ves lo último que se descargó.' : 'No se pudo actualizar'); } })), el('p', {}, t ? `Actualizado ${cuando(t)}` : 'Sin datos todavía')));
   if (sin24) return vista.append(el('p.mal', {}, 'Falta ejecutar supabase_v2.4.sql en Supabase para usar esta pantalla.'));
   if (!aj.mina) return vista.append(el('p', {}, 'Abre esta pantalla con internet la primera vez. Después funciona también sin señal.'));
   if (t && Date.now() - t > 6e5 && d.length) vista.append(el('p.vencidos', {}, `Estos datos tienen ${durar(Date.now() - t)}. Conéctate a internet para ver los cambios.`));
   if (cola.length) vista.append(el('p.envio.falta', {role: 'status'}, el('b', {}, `${cola.length} marca${cola.length > 1 ? 's' : ''} sin enviar. `), 'Jefatura todavía no la' + (cola.length > 1 ? 's' : '') + ' ve. Abre la app donde haya internet.'));
-  const roj = d.filter(x => plazo(x)[0] === 'roja').length;
-  vista.append(el('p.total', {}, el('b', {}, String(d.length)), el('span', {}, d.length === 1 ? 'persona dentro' : 'personas dentro', roj > 0 && el('span.luz.roja', {}, `${roj} atrasada${roj > 1 ? 's' : ''}`))),
-    el('div.dosb.acciones', {}, mios.length > 0 && el('button.btn', {onclick: () => hojaSacar(mios)}, 'Marcar salida'), el('button.btn.pri', {onclick: () => hojaEntrar()}, 'Marcar entrada')), mapaMinas(d));
-  const fila = x => { const [c, tx] = plazo(x); return el('li', {}, el('button', {onclick: () => hojaPersona(x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, [x.sector || 'Sin sector', `desde ${horaDe(x.entro)}`, x.regreso && `sale ${horaDe(x.regreso)}`].filter(Boolean).join(', ')), x.falta && el('span.sec.vencido', {}, 'Sin enviar')), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, tx))); };
-  const orden = x => ({roja: 0, ambar: 1})[plazo(x)[0]] ?? 2, ids = [...new Set([...minas().map(m => m.id), ...d.map(x => x.mina)])];
-  for (const id of ids) { const l = d.filter(x => x.mina === id).sort((a, b) => orden(a) - orden(b) || porNombre(a, b)); if (l.length) vista.append(el('h2', {}, `${laMina(id).nombre} (${l.length})`), el('ul.adentro', {}, l.map(fila))); }
-  if (fuera.length) vista.append(el('details.salieron', {open: verSalidos, ontoggle: e => { verSalidos = e.target.open; }}, el('summary', {}, `Salieron hace poco (${fuera.length})`), el('ul.adentro', {}, fuera.map(x => el('li', {}, el('div', {}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, `${laMina(x.mina).nombre}, salió ${horaDe(x.hora)}${x.por_nombre && x.por_nombre !== x.nombre ? `. Marcó ${x.por_nombre}` : ''}`)), x.falta && el('span.sec.vencido', {}, 'Sin enviar')))))));
-  if (veTodos()) vista.append(el('a.linea', {href: '#ingresos'}, 'Registro de entradas y salidas', ico('sigue')));
-  if (puedeEditar()) vista.append(el('button.linea', {onclick: hojaMinas}, 'Editar minas y sectores', ico('sigue')), lineaSinc('botones'));
-  vista.append(el('p.sec.chico', {style: {'margin-top': '18px'}}, 'Muestra la última marca de cada persona, no su posición en vivo. Es un apoyo interno y no reemplaza el control de ingreso de la mina.'));
-  if (enPc()) { // el esquema a un lado y las personas al otro
-    const h = [...vista.children].slice(1), der = h.filter(x => x.matches('h2,ul.adentro,details')), izq = h.filter(x => !der.includes(x));
-    if (!d.length) der.unshift(el('p.sec', {}, 'Nadie está marcado dentro de la mina.')); vista.append(el('div.dosc.parejas', {}, el('div', {}, izq), el('section', {'aria-label': 'Personas'}, der)));
-  }
+  const fila = x => el('li', {}, el('button', {onclick: () => hojaPersona(x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, `desde ${horaDe(x.entro)}`), x.falta && el('span.sec.vencido', {}, 'Sin enviar')), ico('sigue')));
+  const filaFuera = x => el('li', {}, el('button', {'aria-label': `Marcar entrada de ${x.nombre}`, onclick: () => hojaEntrar(null, x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, x.ult ? `salió ${horaDe(x.ult.hora)}, ${laMina(x.ult.mina).nombre}` : nombreLargo(x.area) || ''), x.ult?.falta && el('span.sec.vencido', {}, 'Sin enviar')), ico('mina')));
+  const ids = [...new Set([...minas().map(m => m.id), ...d.map(x => x.mina)])].filter(id => d.some(x => x.mina === id));
+  const izq = [el('p.total', {}, el('span', {}, el('b', {}, String(d.length)), 'dentro'), fuera.length > 0 && el('span', {}, el('b', {}, String(fuera.length)), 'fuera')),
+    el('div.dosb.acciones', {}, mios.length > 0 && el('button.btn', {onclick: () => hojaSacar(mios)}, 'Marcar salida'), el('button.btn.pri', {onclick: () => hojaEntrar()}, 'Marcar entrada')), mapaMinas(d)];
+  const nDentro = el('div', {}, el('h2', {}, `Dentro (${d.length})`), d.length ? ids.map(id => { const l = d.filter(x => x.mina === id); return [el('h3', {}, `${laMina(id).nombre} (${l.length})`), el('ul.adentro', {}, l.map(fila))]; }) : el('p.sec', {}, 'Nadie está marcado dentro de la mina.'));
+  const nFuera = fuera.length > 0 && el('details.salieron', {open: verFuera, ontoggle: e => { verFuera = e.target.open; }}, el('summary', {}, `Fuera (${fuera.length})`), el('ul.adentro', {}, fuera.map(filaFuera)));
+  const mas = [veTodos() && el('a.linea', {href: '#ingresos'}, 'Registro de entradas y salidas', ico('sigue')), puedeEditar() && el('button.linea', {onclick: hojaMinas}, 'Editar minas', ico('sigue')), puedeEditar() && lineaSinc('botones')].filter(Boolean);
+  const nota = el('p.sec.chico', {style: {'margin-top': '18px'}}, 'Muestra la última marca de cada persona, no su posición en vivo. Es un apoyo interno y no reemplaza el control de ingreso de la mina.');
+  if (enPc()) vista.append(el('div.dosc.parejas', {}, el('div', {}, izq, mas, nota), el('section', {'aria-label': 'Personas'}, nDentro, nFuera))); // el esquema a un lado; dentro y fuera al otro
+  else vista.append(...izq, nDentro, ...mas, nFuera || '', nota);
 }
-function mapaMinas(d) { // esquema: superficie arriba, portal y sectores hacia abajo
+function mapaMinas(d) { // esquema: superficie arriba, portal y cuántos hay dentro
   const grupos = []; for (const m of [...minas(), ...[...new Set(d.map(x => x.mina))].filter(id => !minas().some(m => m.id === id)).map(laMina)]) { const g = m.une && grupos.find(g => g[0].une === m.une); g ? g.push(m) : grupos.push([m]); }
   return el('div.mapa', {role: 'group', 'aria-label': 'Esquema de las minas'}, grupos.map(g => el('div.macizo' + (g.length > 1 ? '.unidas' : '') + (g.length > 2 ? '.varias' : ''), {style: {'--k': g.length}}, g.map(m => {
-    const l = d.filter(x => x.mina === m.id), otros = [...new Map(l.filter(x => x.sector && !m.sectores.some(s => norm(s) === norm(x.sector))).map(x => [norm(x.sector), x.sector])).values()].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})), sin = l.filter(x => !x.sector);
-    const nodo = (t, q1) => el('li', {}, el('button' + (q1.length ? '.' + (peor(q1) || 'bien') : ''), {disabled: !q1.length, 'aria-label': `${t}: ${personas(q1.length)}`, onclick: () => abrirHoja(el('h2', {}, t), el('p', {}, m.nombre), el('ul.adentro', {}, q1.map(x => { const [c, tx] = plazo(x); return el('li', {}, el('button', {onclick: () => hojaPersona(x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, `desde ${horaDe(x.entro)}`)), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, tx))); })), el('div.pila', {}, el('button.btn', {onclick: cerrarHoja}, 'Cerrar')))}, el('i', {}, q1.length ? String(q1.length) : ''), el('span', {}, t)));
-    return el('section', {}, el('div.boca', {}, ico('mina'), el('b', {}, m.nombre), m.nota && el('span', {}, m.nota)), el('ol', {}, [...m.sectores, ...otros].map(s => nodo(s, l.filter(x => norm(x.sector) === norm(s)))), (sin.length > 0 || !(m.sectores.length + otros.length)) && nodo('Sin indicar sector', sin)));
+    const l = d.filter(x => x.mina === m.id), n = l.length;
+    return el('section', {}, el('div.boca', {}, ico('mina'), el('b', {}, m.nombre), m.nota && el('span', {}, m.nota)), el('ol', {}, el('li', {}, el('button' + (n ? '.bien' : ''), {disabled: !n, 'aria-label': `${m.nombre}: ${n ? personas(n) : 'nadie'} dentro`, onclick: () => abrirHoja(el('h2', {}, m.nombre), el('p', {}, `${personas(n)} dentro`), el('ul.adentro', {}, l.map(x => el('li', {}, el('button', {onclick: () => hojaPersona(x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, `desde ${horaDe(x.entro)}`)), ico('sigue'))))), el('div.pila', {}, el('button.btn', {onclick: cerrarHoja}, 'Cerrar')))}, el('i', {}, n ? String(n) : ''), el('span', {}, n ? 'dentro' : 'Nadie dentro')))));
   }), g.length > 1 && el('p.galeria', {}, g.length > 2 ? 'Conectadas' : 'Conectadas bajo tierra'))));
 }
 
 /* marcar */
-function elegirMina(v, permitidas) { // mina y sector
-  let id = v.mina; const s = el('input', {type: 'text', value: v.sector || '', placeholder: 'Nivel 240, XC-12', autocomplete: 'off', maxlength: 60, oninput: () => chips()}), ch = el('div.fila.sugeridos', {}), op = el('div.fila', {role: 'group', 'aria-label': 'Mina'}), l = minas().filter(m => !permitidas || permitidas(m.id));
-  const chips = () => ch.replaceChildren(...[...new Set([...laMina(id).sectores, ...(aj.minaSectores?.[id] || [])])].slice(0, 14).map(x => el('button.chip', {type: 'button', 'aria-pressed': String(norm(x) === norm(s.value.trim())), onclick: () => { s.value = x; chips(); }}, x)));
-  const pinta = () => { op.replaceChildren(...l.map(m => el('button.chip', {type: 'button', 'aria-pressed': String(m.id === id), onclick: () => { if (id !== m.id) s.value = ''; id = m.id; pinta(); }}, m.nombre))); chips(); };
-  pinta(); return {nodo: el('div', {}, el('p.rotulo', {}, 'Mina'), op, el('label.c', {}, 'Sector o labor', s), ch), valor: () => ({mina: id, sector: s.value.trim()})};
+function elegirMina(id) {
+  const op = el('div.fila', {role: 'group', 'aria-label': 'Mina'}), pinta = () => op.replaceChildren(...minas().map(m => el('button.chip', {type: 'button', 'aria-pressed': String(m.id === id), onclick: () => { id = m.id; pinta(); }}, m.nombre)));
+  pinta(); return {nodo: el('div', {}, el('p.rotulo', {}, 'Mina'), op), valor: () => id};
 }
-const recordarSector = v => { const l = v.sector && !laMina(v.mina).sectores.some(s => norm(s) === norm(v.sector)) ? [v.sector, ...(aj.minaSectores?.[v.mina] || []).filter(s => norm(s) !== norm(v.sector))].slice(0, 6) : null; if (l) return ajustar('minaSectores', {...aj.minaSectores, [v.mina]: l}); };
 const claveMina = (g, ar) => g.id || `x:${ar}:${norm(g.nombre)}`;
-function hojaEntrar(s) { // s: salida a terreno, si viene de una
-  const u = aj.ultimaMina || {}, yo = trabajadores().find(t => t.id === ses?.perfil?.trabajador), v = s ? {id: s.id, gente: s.gente || [], otros: s.otros ?? (s.gente ? '' : s.personas)} : {gente: yo ? [{id: yo.id, nombre: yo.nombre}] : [], otros: ''};
-  const m = el('p.mal', {role: 'alert'}), mi = elegirMina({mina: minas().some(x => x.id === u.mina) ? u.mina : '', sector: s?.lugar || ''}), h = pideHora(u.regreso || '', {oninput: () => dice()}), cu = el('span.sec', {}), eq = elegirGente(v, () => s?.area || miArea(), hoy, {titulo: 'Quiénes entran', alCambiar: () => cv.limpia()}), b = el('button.btn.pri', {onclick: () => entrar()}, 'Entran ahora'), cv = confirmarVencidos(eq, hoy, b, 'Entran de todas formas');
-  const dice = () => { cu.textContent = h.value ? `Salida: ${horaDe(proxima(h.value))}, en ${durar(proxima(h.value) - Date.now())}` : ''; }; dice();
+function hojaEntrar(s, x) { // s: salida a terreno, si viene de una; x: persona elegida en la lista de quienes están fuera
+  const yo = trabajadores().find(t => t.id === ses?.perfil?.trabajador), pre = x?.persona ? {id: x.persona, nombre: x.nombre} : !x && yo ? {id: yo.id, nombre: yo.nombre} : null, v = s ? {id: s.id, gente: s.gente || [], otros: s.otros ?? (s.gente ? '' : s.personas)} : {gente: pre ? [pre] : [], otros: x && !x.persona ? x.nombre : ''};
+  const m = el('p.mal', {role: 'alert'}), mi = elegirMina(minas().some(y => y.id === aj.ultimaMina?.mina) ? aj.ultimaMina.mina : ''), eq = elegirGente(v, () => s?.area || x?.area || miArea(), hoy, {titulo: 'Quiénes entran', alCambiar: () => cv.limpia()}), b = el('button.btn.pri', {onclick: () => entrar()}, 'Entran ahora'), cv = confirmarVencidos(eq, hoy, b, 'Entran de todas formas');
   const entrar = async () => {
-    const q1 = eq.valor(), w = mi.valor(), ar = miArea(), sueltos = personasDe(q1.otros).map(n => ({nombre: n.replace(/\s+/g, ' ')})), gente = [...q1.gente, ...sueltos.map(o => { const t = trabajadores().find(t => t.activo && norm(t.nombre) === norm(o.nombre)); return t ? {id: t.id, nombre: t.nombre} : o; })].filter((g, i, l) => l.findIndex(x => claveMina(x, ar) === claveMina(g, ar)) === i);
-    if (!w.mina) { m.textContent = 'Elige la mina.'; return; } if (!gente.length) { m.textContent = 'Marca quiénes entran.'; return; } if (gente.some(g => g.nombre.length < 3)) { m.textContent = 'Escribe el nombre completo de las otras personas.'; return; } if (!h.value) { m.textContent = 'Pon la hora estimada de salida.'; return; } m.textContent = ''; if (!cv.sigue()) return; b.disabled = true;
-    const ya = new Map(dentroMina().map(x => [x.clave, x])), regreso = proxima(h.value).toISOString(); await ajustar('ultimaMina', {mina: w.mina, regreso: h.value}); await recordarSector(w); cerrarHoja();
-    const ok = await marcarMina(gente.map(g => { const k = claveMina(g, ar), a = ya.get(k); return {tipo: a && unidas(a.mina, w.mina) && Date.now() - Date.parse(a.entro) < 576e5 ? 'mueve' : 'entra', clave: k, persona: g.id || null, nombre: g.nombre, area: trabajadores().find(t => t.id === g.id)?.area || ar, ...w, regreso}; }));
-    if (ok) avisar(`${personas(gente.length)} en ${laMina(w.mina).nombre}. Jefatura ya lo ve.`);
+    const q1 = eq.valor(), mina = mi.valor(), ar = miArea(), sueltos = personasDe(q1.otros).map(n => ({nombre: n.replace(/\s+/g, ' ')})), gente = [...q1.gente, ...sueltos.map(o => { const t = trabajadores().find(t => t.activo && norm(t.nombre) === norm(o.nombre)); return t ? {id: t.id, nombre: t.nombre} : o; })].filter((g, i, l) => l.findIndex(x => claveMina(x, ar) === claveMina(g, ar)) === i);
+    if (!mina) { m.textContent = 'Elige la mina.'; return; } if (!gente.length) { m.textContent = 'Marca quiénes entran.'; return; } if (gente.some(g => g.nombre.length < 3)) { m.textContent = 'Escribe el nombre completo de las otras personas.'; return; }
+    const ya = new Map(dentroMina().map(x => [x.clave, x])), reciente = a => a && Date.now() - Date.parse(a.entro) < 576e5, nuevos = gente.filter(g => { const a = ya.get(claveMina(g, ar)); return !(reciente(a) && a.mina === mina); });
+    if (!nuevos.length) { m.textContent = `${gente.length > 1 ? 'Ya figuran' : 'Ya figura'} dentro de ${laMina(mina).nombre}.`; return; } m.textContent = ''; if (!cv.sigue()) return; b.disabled = true; await ajustar('ultimaMina', {mina}); cerrarHoja();
+    const ok = await marcarMina(nuevos.map(g => { const k = claveMina(g, ar), a = ya.get(k); return {tipo: reciente(a) && unidas(a.mina, mina) ? 'mueve' : 'entra', clave: k, persona: g.id || null, nombre: g.nombre, area: trabajadores().find(t => t.id === g.id)?.area || ar, mina}; }));
+    if (ok) avisar(`${personas(nuevos.length)} en ${laMina(mina).nombre}. Jefatura ya lo ve.`);
   };
-  abrirHoja(el('h2', {}, 'Entrada a mina'), el('p.sec', {}, 'Márcala en el portal, donde hay internet, antes de entrar.'), mi.nodo, el('label.c', {}, 'Hora estimada de salida', h), cu, eq.nodo, m, cv.zona, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+  abrirHoja(el('h2', {}, 'Entrada a mina'), el('p.sec', {}, 'Márcala en el portal, donde hay internet, antes de entrar.'), mi.nodo, eq.nodo, m, cv.zona, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
-function elegirDentro(l) { const ck = l.map(x => el('input', {type: 'checkbox', checked: true})); return {nodo: l.length > 1 && el('div.gente', {role: 'group', 'aria-label': 'Personas'}, l.map((x, i) => el('label', {}, ck[i], el('span', {}, x.nombre, el('span.sec', {}, [laMina(x.mina).nombre, x.sector].filter(Boolean).join(', ')))))), valor: () => l.filter((_, i) => ck[i].checked)}; }
+function elegirDentro(l) { const ck = l.map(x => el('input', {type: 'checkbox', checked: true})); return {nodo: l.length > 1 && el('div.gente', {role: 'group', 'aria-label': 'Personas'}, l.map((x, i) => el('label', {}, ck[i], el('span', {}, x.nombre, el('span.sec', {}, laMina(x.mina).nombre))))), valor: () => l.filter((_, i) => ck[i].checked)}; }
 const marcaDe_ = x => ({clave: x.clave, persona: x.persona, nombre: x.nombre, area: x.area});
 function hojaSacar(l) {
   const e = elegirDentro(l), m = el('p.mal', {role: 'alert'}), h = pideHora(hhmm(new Date())), h0 = h.value, une = minas().filter(x => l.every(p => unidas(p.mina, x.id))); let por = l.every(x => x.mina === l[0].mina) ? l[0].mina : '';
@@ -1869,37 +1861,32 @@ function hojaSacar(l) {
   const b = el('button.btn.pri', {onclick: async () => {
     const q1 = e.valor(); if (!q1.length) { m.textContent = 'Marca quiénes salieron.'; return; } if (une.length > 1 && !por) { m.textContent = 'Elige el portal de salida.'; return; } if (!h.value) { m.textContent = 'Pon la hora de salida.'; return; }
     const t = h.value === h0 ? new Date() : pasada(h.value), antes = h.value !== h0 && q1.find(x => Date.parse(x.hora) >= +t); if (antes) { m.textContent = `La última marca de ${antes.nombre} es de ${horaDe(antes.hora)}. La salida debe ser posterior.`; return; } b.disabled = true; cerrarHoja();
-    if (await marcarMina(q1.map(x => ({...marcaDe_(x), tipo: 'sale', mina: une.length > 1 ? por : x.mina, sector: '', hora: t.toISOString()})))) avisar(q1.length > 1 ? `Salieron ${personas(q1.length)}` : `Salió ${q1[0].nombre}`); }}, 'Confirmar salida');
+    if (await marcarMina(q1.map(x => ({...marcaDe_(x), tipo: 'sale', mina: une.length > 1 ? por : x.mina, hora: t.toISOString()})))) avisar(q1.length > 1 ? `Salieron ${personas(q1.length)}` : `Salió ${q1[0].nombre}`); }}, 'Confirmar salida');
   abrirHoja(el('h2', {}, 'Salida de mina'), el('p', {}, l.length > 1 ? 'Deja marcados solo a quienes ya están afuera.' : `Confirma que ${l[0].nombre} ya está afuera.`), e.nodo, une.length > 1 && [el('p.rotulo', {}, 'Portal de salida'), op], el('label.c', {}, 'Hora de salida', h), m, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
-function hojaMover(l) {
-  const e = elegirDentro(l), una = l.every(x => x.mina === l[0].mina), mi = elegirMina({mina: una ? l[0].mina : '', sector: una && l.every(x => x.sector === l[0].sector) ? l[0].sector : ''}, id => l.every(x => unidas(x.mina, id))), m = el('p.mal', {role: 'alert'}), r0 = l.map(x => x.regreso).filter(Boolean).sort()[0], h = pideHora(r0 ? hhmm(new Date(r0)) : ''), h0 = h.value;
-  const b = el('button.btn.pri', {onclick: async () => { const q1 = e.valor(), w = mi.valor(); if (!q1.length) { m.textContent = 'Marca al menos a una persona.'; return; } if (!w.mina) { m.textContent = 'Elige la mina.'; return; } b.disabled = true; await recordarSector(w); cerrarHoja();
-    if (await marcarMina(q1.map(x => ({...marcaDe_(x), tipo: 'mueve', ...w, regreso: h.value && h.value !== h0 ? proxima(h.value).toISOString() : x.regreso})))) avisar('Actualizado. Jefatura ya lo ve.'); }}, 'Guardar');
-  abrirHoja(el('h2', {}, 'Cambiar sector u hora'), e.nodo, mi.nodo, el('label.c', {}, 'Hora estimada de salida', h), m, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
-}
 function hojaPersona(x) {
-  const [c, t] = plazo(x), dd = (a, b) => b && [el('dt', {}, a), el('dd', {}, b)];
-  abrirHoja(el('h2', {}, x.nombre), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, t), el('dl.ficha', {}, dd('Dónde', [laMina(x.mina).nombre, x.sector].filter(Boolean).join(', ')), dd('Entró', `${horaDe(x.entro)}, hace ${durar(Date.now() - Date.parse(x.entro))}`), dd('Salida estimada', x.regreso && horaDe(x.regreso)), dd('Última marca', `${horaDe(x.hora)}${x.por_nombre ? `, por ${x.por_nombre}` : ''}`), dd('Área', nombreLargo(x.area))),
-    x.falta && el('p.mal', {}, 'Esta marca aún no se envía.'), el('div.pila', {}, el('button.btn.pri', {onclick: () => hojaSacar([x])}, 'Marcar salida'), el('button.btn', {onclick: () => hojaMover([x])}, 'Cambiar sector u hora'), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
+  const dd = (a, b) => b && [el('dt', {}, a), el('dd', {}, b)], otras = minas().filter(m => m.id !== x.mina && unidas(m.id, x.mina));
+  const pasar = m => async () => { cerrarHoja(); if (await marcarMina([{...marcaDe_(x), tipo: 'mueve', mina: m.id}])) avisar(`${x.nombre} figura en ${m.nombre}`); };
+  abrirHoja(el('h2', {}, x.nombre), el('dl.ficha', {}, dd('Mina', laMina(x.mina).nombre), dd('Entró', `${horaDe(x.entro)}, hace ${durar(Date.now() - Date.parse(x.entro))}`), dd('Última marca', `${horaDe(x.hora)}${x.por_nombre ? `, por ${x.por_nombre}` : ''}`), dd('Área', nombreLargo(x.area))),
+    x.falta && el('p.mal', {}, 'Esta marca aún no se envía.'), el('div.pila', {}, el('button.btn.pri', {onclick: () => hojaSacar([x])}, 'Marcar salida'), otras.map(m => el('button.btn', {onclick: pasar(m)}, `Pasó a ${m.nombre}`)), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
 }
 function hojaMinas() {
-  abrirHoja(el('h2', {}, 'Minas y sectores'), el('ul.adentro', {}, minas().map(m => { const con = minas().filter(x => x.id !== m.id && unidas(x.id, m.id)).map(x => x.nombre), n = m.sectores.length;
-    return el('li', {}, el('button', {onclick: () => hojaMina(m)}, el('span', {}, el('b', {}, m.nombre), el('span.sec', {}, `${n ? `${n} sector${n > 1 ? 'es' : ''}` : 'Sin sectores'}${con.length ? `. Conectada con ${con.join(' y ')}` : ''}`)), ico('sigue'))); })),
+  abrirHoja(el('h2', {}, 'Minas'), el('ul.adentro', {}, minas().map(m => { const con = minas().filter(x => x.id !== m.id && unidas(x.id, m.id)).map(x => x.nombre);
+    return el('li', {}, el('button', {onclick: () => hojaMina(m)}, el('span', {}, el('b', {}, m.nombre), con.length > 0 && el('span.sec', {}, `Conectada con ${con.join(' y ')}`)), ico('sigue'))); })),
     CON && aj.cfg?.minas?.pend && el('p.envio.falta', {}, 'Hay cambios sin publicar. Cierra esta ventana y toca Publicar para que los reciban todos.'),
     el('div.pila', {}, el('button.btn.pri', {onclick: () => hojaMina()}, 'Agregar mina'), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
 }
 async function guardarMinas(l) { await guardarCfg('minas', l); quieto(); hojaMinas(); }
-function hojaMina(m) { // sectores: uno por línea, de arriba hacia abajo
+function hojaMina(m) { // "sectores" ya no se usa, pero las versiones anteriores de la app lo esperan
   const nueva = !m; m ||= {id: 'm' + uid(), nombre: '', nota: '', sectores: []}; const otras = minas().filter(x => x.id !== m.id), con = otras.find(x => unidas(x.id, m.id));
-  const n = el('input', {type: 'text', value: m.nombre, maxlength: 40, autocomplete: 'off'}), t = el('input', {type: 'text', value: m.nota || '', maxlength: 60, placeholder: 'Internet solo en el portal', autocomplete: 'off'}), s = el('textarea', {rows: Math.min(12, Math.max(4, m.sectores.length + 1)), placeholder: 'Un sector por línea'}, m.sectores.join('\n')), u = el('select', {}, el('option', {value: ''}, 'Ninguna'), otras.map(x => el('option', {value: x.id, selected: x === con}, x.nombre))), e = el('p.mal', {role: 'alert'});
+  const n = el('input', {type: 'text', value: m.nombre, maxlength: 40, autocomplete: 'off'}), t = el('input', {type: 'text', value: m.nota || '', maxlength: 60, placeholder: 'Internet solo en el portal', autocomplete: 'off'}), u = el('select', {}, el('option', {value: ''}, 'Ninguna'), otras.map(x => el('option', {value: x.id, selected: x === con}, x.nombre))), e = el('p.mal', {role: 'alert'});
   const guardar = async () => {
     const nombre = n.value.trim(); if (!nombre) { e.textContent = 'Escribe el nombre de la mina.'; return n.focus(); } if (otras.some(x => norm(x.nombre) === norm(nombre))) { e.textContent = 'Ya hay una mina con ese nombre.'; return n.focus(); }
-    const v = {...m, nombre, nota: t.value.trim(), sectores: s.value.split('\n').map(y => y.trim().slice(0, 60)).filter((y, i, a) => y && a.findIndex(z => norm(z) === norm(y)) === i).slice(0, 40)}, l = todasMinas().map(x => ({...x})); let g = m.une || '';
+    const v = {...m, nombre, nota: t.value.trim(), sectores: m.sectores || []}, l = todasMinas().map(x => ({...x})); let g = m.une || '';
     if (u.value !== (con?.id || '')) { const o = l.find(x => x.id === u.value); g = o ? (o.une ||= o.id) : ''; } if (g) v.une = g; else delete v.une;
     await guardarMinas(nueva ? [...l, v] : l.map(x => x.id === m.id ? v : x));
   };
-  abrirHoja(el('h2', {}, nueva ? 'Mina nueva' : 'Editar mina'), el('label.c', {}, 'Nombre', n), el('label.c', {}, 'Sectores, uno por línea y en el orden en que se bajan', s), otras.length > 0 && el('label.c', {}, 'Conectada bajo tierra con', u), el('label.c', {}, 'Dónde hay internet (opcional)', t), e,
+  abrirHoja(el('h2', {}, nueva ? 'Mina nueva' : 'Editar mina'), el('label.c', {}, 'Nombre', n), otras.length > 0 && el('label.c', {}, 'Conectada bajo tierra con', u), el('label.c', {}, 'Dónde hay internet (opcional)', t), e,
     el('div.pila', {}, el('button.btn.pri', {onclick: guardar}, nueva ? 'Agregar' : 'Guardar'), !nueva && el('button.btn.mal', {onclick: () => hojaBorrarMina(m)}, 'Eliminar mina'), el('button.btn', {onclick: hojaMinas}, 'Cancelar')));
 }
 function hojaBorrarMina(m) {
@@ -1917,9 +1904,9 @@ async function vIngresos() {
   try {
     const l = await pedir('/rest/v1/rpc/mina_historial', {metodo: 'POST', json: {p_desde: new Date(desdeIng + 'T00:00:00').toISOString(), p_hasta: new Date(enDias(hastaIng, 1) + 'T00:00:00').toISOString()}}), h = t => new Date(t).toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit', hour12: false}); let dia = '';
     const cierre = x => x.salio ? `${h(x.entro)} a ${h(x.salio)}${diaDe(x.salio) !== diaDe(x.entro) ? ' del ' + fecha(diaDe(x.salio)).slice(0, 5) : ''}, ${durar(Date.parse(x.salio) - Date.parse(x.entro))}` : x.otra_entrada ? `${h(x.entro)}, sin salida marcada` : `${h(x.entro)}, sigue dentro`;
-    if (enPc() && l.length) c.replaceChildren(tabla('t-ingresos', ['Nombre', 'Área', 'Mina', 'Sectores', 'Entró', 'Salió', 'Tiempo dentro', 'Marcó'], l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && {titulo: fecha(dia = f)}; return [t, {celdas: [el('b', {}, x.nombre), nombreLargo(x.area) || '', laMina(x.mina).nombre, x.sectores || '', h(x.entro), x.salio ? horaDe(x.salio) : el('span.mal', {}, x.otra_entrada ? 'Sin salida marcada' : 'Sigue dentro'), x.salio ? durar(Date.parse(x.salio) - Date.parse(x.entro)) : '', [...new Set([x.marco, x.marco_salida].filter(Boolean))].join(' y ')]}]; }).filter(Boolean)));
-    else c.replaceChildren(...(l.length ? l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && el('h2', {}, fecha(dia = f)); return [t, el('div.reg', {}, el('b', {}, x.nombre), el('p.sec.chico', {}, [laMina(x.mina).nombre, x.sectores].filter(Boolean).join(': ')), el('p' + (x.salio ? '' : '.mal'), {}, cierre(x)))]; }).filter(Boolean) : [el('p.sec', {style: {'margin-top': '16px'}}, 'No hay entradas en esas fechas.')]));
-    if (l.length) c.prepend(el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => { bajarXlsx([{nombre: 'Entradas y salidas', cols: [['Fecha', 13], ['Nombre', 32], ['Área', 28], ['Mina de entrada', 20], ['Sectores', 34], ['Entró', 9], ['Salida estimada', 16], ['Salió', 17], ['Portal de salida', 20], ['Horas dentro', 13], ['Marcó entrada', 26], ['Marcó salida', 26], ['Observación', 24]], filas: l.map(x => [{f: diaDe(x.entro)}, x.nombre, nombreLargo(x.area) || '', laMina(x.mina).nombre, x.sectores || '', h(x.entro), x.regreso ? momento(x.regreso) : '', x.salio ? momento(x.salio) : '', x.mina_salida ? laMina(x.mina_salida).nombre : '', x.salio ? Math.round((Date.parse(x.salio) - Date.parse(x.entro)) / 36e3) / 100 : '', x.marco, x.marco_salida || '', x.salio ? '' : x.otra_entrada ? 'Sin salida marcada' : 'Sigue dentro'])}], `Entradas y salidas ${desdeIng} a ${hastaIng}`); }}, 'Descargar en Excel'));
+    if (enPc() && l.length) c.replaceChildren(tabla('t-ingresos', ['Nombre', 'Área', 'Mina', 'Entró', 'Salió', 'Tiempo dentro', 'Marcó'], l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && {titulo: fecha(dia = f)}; return [t, {celdas: [el('b', {}, x.nombre), nombreLargo(x.area) || '', laMina(x.mina).nombre, h(x.entro), x.salio ? horaDe(x.salio) : el('span.mal', {}, x.otra_entrada ? 'Sin salida marcada' : 'Sigue dentro'), x.salio ? durar(Date.parse(x.salio) - Date.parse(x.entro)) : '', [...new Set([x.marco, x.marco_salida].filter(Boolean))].join(' y ')]}]; }).filter(Boolean)));
+    else c.replaceChildren(...(l.length ? l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && el('h2', {}, fecha(dia = f)); return [t, el('div.reg', {}, el('b', {}, x.nombre), el('p.sec.chico', {}, laMina(x.mina).nombre), el('p' + (x.salio ? '' : '.mal'), {}, cierre(x)))]; }).filter(Boolean) : [el('p.sec', {style: {'margin-top': '16px'}}, 'No hay entradas en esas fechas.')]));
+    if (l.length) c.prepend(el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => { bajarXlsx([{nombre: 'Entradas y salidas', cols: [['Fecha', 13], ['Nombre', 32], ['Área', 28], ['Mina de entrada', 20], ['Entró', 9], ['Salió', 17], ['Portal de salida', 20], ['Horas dentro', 13], ['Marcó entrada', 26], ['Marcó salida', 26], ['Observación', 24]], filas: l.map(x => [{f: diaDe(x.entro)}, x.nombre, nombreLargo(x.area) || '', laMina(x.mina).nombre, h(x.entro), x.salio ? momento(x.salio) : '', x.mina_salida ? laMina(x.mina_salida).nombre : '', x.salio ? Math.round((Date.parse(x.salio) - Date.parse(x.entro)) / 36e3) / 100 : '', x.marco, x.marco_salida || '', x.salio ? '' : x.otra_entrada ? 'Sin salida marcada' : 'Sigue dentro'])}, {nombre: 'Dentro y fuera', cols: [['Nombre', 32], ['Área', 28], ['Estado', 11], ['Mina', 22], ['Entró', 17], ['Salió', 17], ['Actualizado', 17]], filas: [...dentroMina().map(x => [x.nombre, nombreLargo(x.area) || '', 'Dentro', laMina(x.mina).nombre, momento(x.entro), '']), ...fueraMina().map(x => [x.nombre, nombreLargo(x.area) || '', 'Fuera', x.ult ? laMina(x.ult.mina).nombre : '', x.ult?.entro ? momento(x.ult.entro) : '', x.ult ? momento(x.ult.hora) : ''])].map(f => [...f, aj.mina?.t ? momento(aj.mina.t) : ''])}], `Entradas y salidas ${desdeIng} a ${hastaIng}`); }}, 'Descargar en Excel'));
   } catch (e) { console.warn(e); c.replaceChildren(el('p.mal', {}, faltaTabla(e) ? 'Falta ejecutar supabase_v2.4.sql en Supabase.' : 'No se pudo cargar. Este registro se consulta con internet.')); }
 }
 
@@ -1976,7 +1963,7 @@ function pintarLado(a, b) { // menú de la vista de computador
   $('#nav-mina').hidden = !conMina(); $('#nav-control').hidden = !CON || !(controla() || supervisa());
   const dentro = conMina() ? dentroMina() : [], doc = a === 'd' ? docs.find(d => d.id === b)?.area : '', act = a === 'a' ? b : doc, cual = a === 'mina' || a === 'ingresos' ? 'mina' : ['terreno', 'salida', 'registros'].includes(a) ? 'terreno' : ['ajustes', 'personas'].includes(a) ? 'ajustes' : ['control', 'aprobar', 'maestro', 'historial', 'lecturas', 'observaciones', 'vigencias', 'auditoria', 'bitacora', 'trabajadores'].includes(a) ? 'control' : 'inicio';
   for (const k of ['inicio', 'mina', 'terreno', 'control', 'ajustes']) $('#nav-' + k).toggleAttribute('aria-current', k === cual && !act);
-  $('#nav-mina i').textContent = dentro.length || ''; $('#nav-mina i').className = peor(dentro);
+  $('#nav-mina i').textContent = dentro.length || '';
   const una = x => { const suyas = idsDe(x.id), n = docs.filter(d => suyas.includes(d.area)).length; return el('a' + (x.padre ? '.sub' : ''), {href: '#a/' + x.id, 'aria-current': x.id === act ? 'true' : null}, el('span.punto', {style: tono(x)}), el('span', {}, x.nombre), !abierta(x) ? ico('candado') : sinBajar(x.id) ? ico('nube') : n > 0 && el('small', {}, String(n))); };
   const y = $('#nav-areas').scrollTop; $('#nav-areas').replaceChildren(...altas().flatMap(x => [una(x), ...hijos(x.id).map(una)])); $('#nav-areas').scrollTop = y;
 }
