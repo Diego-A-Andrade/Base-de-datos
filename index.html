@@ -19,10 +19,15 @@
 <body>
 <main id="vista" tabindex="-1"></main>
 <nav id="nav" aria-label="Principal">
+  <img class="solo-pc" id="nav-logo" src="logo.png" alt="Worldfine Ingeniería y Geofísica" width="605" height="190">
   <a href="#" id="nav-inicio"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Carpeta</a>
   <a href="#terreno" id="nav-terreno"><svg viewBox="0 0 24 24"><path d="M4 7h4l1.500-2.500h5L16 7h4v12H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7"/></svg>Terreno</a>
+  <a href="#mina" id="nav-mina" class="solo-pc"><svg viewBox="0 0 24 24"><path d="M2.500 20.500h19M4 20.500V12a8 8 0 0 1 16 0v8.500M9 20.500V13a3 3 0 0 1 6 0v7.500"/></svg>Personal en mina<i></i></a>
+  <a href="#control" id="nav-control" class="solo-pc"><svg viewBox="0 0 24 24"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM8.500 12l2.500 2.500 4.500-5"/></svg>Control</a>
+  <div class="solo-pc" id="nav-areas"></div>
   <button id="nav-cargar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Cargar</button>
   <a href="#ajustes" id="nav-ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Ajustes</a>
+  <button id="nav-modo" class="solo-pc"><svg viewBox="0 0 24 24"><path d="M7 2.500h10v19H7zM11 18.500h2"/></svg>Vista de celular</button>
 </nav>
 <input type="file" id="in-archivos" multiple hidden>
 <input type="file" id="in-foto" accept="image/*" capture="environment" hidden>

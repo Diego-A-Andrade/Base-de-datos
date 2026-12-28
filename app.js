@@ -21,7 +21,7 @@ function el(tag, at = {}, ...hijos) {
 const ICO = {
   atras: 'M15 5l-7 7 7 7', cerrar: 'M6 6l12 12M18 6L6 18', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4',
   estrella: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z', mas: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
-  mina: 'M2.500 20.500h19M4 20.500V12a8 8 0 0 1 16 0v8.500M9 20.500V13a3 3 0 0 1 6 0v7.500', gira: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6', menos: 'M5 12h14', suma: 'M12 5v14M5 12h14', sube: 'M6 15l6-6 6 6', baja: 'M6 9l6 6 6-6', sigue: 'M9 5l7 7-7 7', candado: 'M8 11V8a4 4 0 0 1 8 0v3M5 11h14v9H5z', camara: 'M4 7h4l1.500-2.500h5L16 7h4v12H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', radio: 'M7 9h10v12H7zM9.500 9V3M10 13h4M10 17h.01M14 17h.01', listo: 'M5 12.500l4.500 4.500L19 7.500', telefono: 'M6 3.500h3.500l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500V18a2.500 2.500 0 0 1-2.500 2.500A15.500 15.500 0 0 1 3.500 6 2.500 2.500 0 0 1 6 3.500', nube: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.600a4.200 4.200 0 0 1-.5 8.400M12 11v8M9 16.500l3 3 3-3'
+  mina: 'M2.500 20.500h19M4 20.500V12a8 8 0 0 1 16 0v8.500M9 20.500V13a3 3 0 0 1 6 0v7.500', gira: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6', pc: 'M3 4.500h18v11.500H3zM8.500 20h7M12 16v4', celular: 'M7 2.500h10v19H7zM11 18.500h2', menos: 'M5 12h14', suma: 'M12 5v14M5 12h14', sube: 'M6 15l6-6 6 6', baja: 'M6 9l6 6 6-6', sigue: 'M9 5l7 7-7 7', candado: 'M8 11V8a4 4 0 0 1 8 0v3M5 11h14v9H5z', camara: 'M4 7h4l1.500-2.500h5L16 7h4v12H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', radio: 'M7 9h10v12H7zM9.500 9V3M10 13h4M10 17h.01M14 17h.01', listo: 'M5 12.500l4.500 4.500L19 7.500', telefono: 'M6 3.500h3.500l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500V18a2.500 2.500 0 0 1-2.500 2.500A15.500 15.500 0 0 1 3.500 6 2.500 2.500 0 0 1 6 3.500', nube: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.600a4.200 4.200 0 0 1-.5 8.400M12 11v8M9 16.500l3 3 3-3'
 };
 function ico(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
@@ -533,10 +533,28 @@ async function compartirDoc(d) {
 }
 
 /* ---------- ajustes ---------- */
-const aj = {tema: await leer('ajustes', 'tema') || 'auto', respaldo: await leer('ajustes', 'respaldo') || 0, origen: await leer('ajustes', 'origen')};
+const aj = {tema: await leer('ajustes', 'tema') || 'auto', modo: await leer('ajustes', 'modo') || 'auto', respaldo: await leer('ajustes', 'respaldo') || 0, origen: await leer('ajustes', 'origen')};
 const ajustar = (k, v) => { aj[k] = v; return escribir([['ajustes', v, k]]); };
 const ponerTema = () => aj.tema === 'auto' ? delete document.documentElement.dataset.tema : document.documentElement.dataset.tema = aj.tema;
 ponerTema();
+
+/* ---------- vista de celular o de computador ---------- */
+// Los datos y las pantallas son los mismos; cambia cómo ocupan el espacio. En automático depende del ancho de la ventana.
+const metaVista = $('meta[name=viewport]'), VISTA_NORMAL = metaVista.content, ANCHO_PC = 960;
+const enPc = () => document.documentElement.dataset.modo === 'pc';
+const cabePc = () => (metaVista.content === VISTA_NORMAL ? innerWidth : screen.width) >= ANCHO_PC && Math.min(screen.width, screen.height) >= 600; // un celular acostado sigue siendo celular
+function ponerModo() {
+  const cabe = cabePc(), pc = aj.modo === 'pc' || (aj.modo === 'auto' && cabe);
+  metaVista.content = pc && screen.width < ANCHO_PC ? 'width=1180,viewport-fit=cover' : VISTA_NORMAL; // en un celular se ve completa, reducida, y se puede acercar
+  document.documentElement.dataset.modo = pc ? 'pc' : 'celular';
+}
+ponerModo();
+async function cambiarModo(m) { // sin indicar cuál, pasa a la otra
+  const cabe = cabePc(); m ||= enPc() ? 'celular' : 'pc'; await ajustar('modo', m); ponerModo(); repintarModo();
+  if (m === 'pc' && !cabe) avisar('Vista de computador. Acerca con dos dedos si se ve pequeña.', null, null, 6000);
+}
+function repintarModo() { if (ruta()[0] === 'd' && ruta()[1]) { anotarPaso([...pila.slice(0, -1), `d/${ruta()[1]}/${pagActual || 1}`]); pedida = location.hash; } pintar(); }
+addEventListener('resize', () => { if (aj.modo !== 'auto') return; const antes = enPc(); ponerModo(); if (enPc() !== antes) repintarModo(); });
 
 /* ---------- búsqueda ---------- */
 function buscar(q) {
@@ -568,12 +586,27 @@ function fragmento(r) {
 /* ---------- piezas ---------- */
 const mini = d => el('span.mini', {style: tono(area(d.area))}, d.mini ? el('img', {src: d.mini, alt: '', loading: 'lazy'}) : sello(d));
 const vencido = d => d.vence && d.vence < hoy();
-function filaDoc(d, r, conArea) {
+function botonFav(d) {
   const fav = el('button.ico.fav', {'aria-label': 'Dejar a mano', 'aria-pressed': String(d.fav), onclick: async () => { d.fav = !d.fav; fav.setAttribute('aria-pressed', String(d.fav)); await guardar(d); avisar(d.fav ? 'Quedó a mano en el inicio' : 'Ya no está a mano'); }}, ico('estrella'));
+  return fav;
+}
+function filaDoc(d, r, conArea) {
+  const fav = botonFav(d);
   return el('li', {}, el('a', {href: '#d/' + d.id + (r?.pag > 0 ? '/' + (r.pag + 1) : '')}, mini(d), el('span', {}, el('span.tit', {}, r ? resaltar(d.titulo, r.w) : d.titulo),
     el('span.datos', {}, d.sol && el('span.nov' + (d.sol === 'rechazado' ? '.pl' : '.rv'), {}, d.sol === 'rechazado' ? 'Rechazado' : 'En revisión'), faltaLeer(d) && el('span.nov.pl', {}, 'Por leer'), d.nov && el('span.nov', {}, d.nov), d.codigo && !norm(d.titulo).includes(norm(d.codigo)) && el('span', {}, d.codigo), el('span', {}, sello(d)), conArea && [el('span', {}, area(d.area)?.nombre || 'Sin área'), el('span', {}, cat(d.cat).nombre)], d.version && el('span', {}, 'Rev. ' + d.version), d.mina && el('span', {}, d.mina), d.lugar && el('span', {}, d.lugar), d.vence && el('span' + (vencido(d) ? '.mal' : ''), {}, (esExterno(d) ? vencido(d) ? 'Rigió hasta el ' : 'Rige hasta el ' : vencido(d) ? 'Vencido el ' : 'Vence el ') + fecha(d.vence))),
     r && fragmento(r))), fav);
 }
+const estadoVence = d => vencido(d) ? el('span.luz.roja', {}, esExterno(d) ? 'Ya no rige' : 'Vencido') : d.vence && estadoDe(d.vence, d.sol, esExterno(d) ? diasTipo(d.cat) : 0) === 'Por vencer' ? luz('Por vencer') : null;
+function tabla(clase, cols, filas) { // filas: {titulo} separa grupos; {celdas, ir | alTocar, clase}
+  const c = f => f.ir ? el('a', {href: f.ir}, f.celdas[0]) : f.alTocar ? el('button', {onclick: f.alTocar}, f.celdas[0]) : f.celdas[0];
+  return el('div.tablon', {}, el('table.' + clase, {}, el('thead', {}, el('tr', {}, cols.map(t => el('th', {scope: 'col'}, t)))), el('tbody', {}, filas.map(f => f.titulo ? el('tr.grupo', {}, el('th', {colspan: cols.length, scope: 'colgroup'}, f.titulo)) :
+    el('tr' + (f.ir || f.alTocar ? '.toca' : '') + (f.clase ? '.' + f.clase : ''), {onclick: f.ir || f.alTocar ? e => { if (!e.target.closest('a,button') && !getSelection().toString()) e.currentTarget.querySelector('td a,td button').click(); } : null}, f.celdas.map((x, i) => el('td', {}, i ? x : c(f))))))));
+}
+function tablaDocs(grupos) {
+  const l = grupos.flatMap(g => g[1]), hay = k => l.some(d => d[k]), cols = [['Documento'], ['Código', 'codigo'], ['Rev.', 'version'], ['Mina', 'mina'], ['Labor', 'lugar'], ['Formato'], ['Vence', 'vence'], ['']].filter(c => !c[1] || hay(c[1]));
+  return tabla('t-docs', cols.map(c => c[0]), grupos.flatMap(([t, x]) => [grupos.length > 1 && {titulo: `${t} (${x.length})`}, ...x.map(d => ({ir: '#d/' + d.id, celdas: cols.map(([n, k]) => n === 'Documento' ? [mini(d), el('span', {}, el('b', {}, d.titulo), el('span.datos', {}, d.sol && el('span.nov' + (d.sol === 'rechazado' ? '.pl' : '.rv'), {}, d.sol === 'rechazado' ? 'Rechazado' : 'En revisión'), faltaLeer(d) && el('span.nov.pl', {}, 'Por leer'), d.nov && el('span.nov', {}, d.nov)))] : n === 'Formato' ? sello(d) : k === 'vence' ? d.vence ? [fecha(d.vence), ' ', estadoVence(d)] : '' : k ? d[k] || '' : botonFav(d))}))]).filter(Boolean));
+}
+const listaDocs = (grupos, conArea) => enPc() ? [tablaDocs(grupos)] : grupos.flatMap(([t, x]) => [el('h2', {}, t), el('ul.docs', {}, x.map(d => filaDoc(d, null, conArea)))]);
 const volver = () => { if (pila.length > 1) { propio = true; history.back(); } else ir('', true); }; // sube un nivel
 const cabecera = (t, ...der) => el('div.cab', {}, boton('atras', 'Volver', volver), el('h1', {}, t), ...der);
 
@@ -604,7 +637,7 @@ function accesos() {
 }
 function vTipo(id) {
   const c = cats.find(c => c.id === id), l = docs.filter(d => d.cat === id && d.area); if (!c || !l.length) return ir('', true);
-  vista.append(el('div.banda', {}, cabecera(c.nombre)), ...areas.map(a => [a, l.filter(d => d.area === a.id).sort((x, y) => x.titulo.localeCompare(y.titulo, 'es', {numeric: true}))]).filter(g => g[1].length).flatMap(([a, x]) => [el('h2', {}, a.nombre), el('ul.docs', {}, x.map(d => filaDoc(d)))]));
+  vista.append(el('div.banda', {}, cabecera(c.nombre)), ...listaDocs(areas.map(a => [nombreLargo(a.id), l.filter(d => d.area === a.id).sort((x, y) => x.titulo.localeCompare(y.titulo, 'es', {numeric: true}))]).filter(g => g[1].length)));
 }
 function vInicio() {
   const cuerpo = el('div', {});
@@ -615,21 +648,22 @@ function vInicio() {
   const resultados = () => { const r = buscar(q); return r.length ? [el('h2', {}, n_docs(r.length)), el('ul.docs', {}, r.slice(0, 60).map(x => filaDoc(x.d, x, true)))] : [el('div.vacio', {}, el('h2', {}, 'Nada con esas palabras'), el('p', {}, 'Prueba con menos palabras o con el nombre de la labor.'), areas.some(a => sinBajar(a.id)) && el('p.sec', {}, 'Solo se busca en las áreas descargadas en este teléfono.'), areas.some(a => !abierta(a)) && el('p.sec', {}, 'Las áreas cerradas con clave no se incluyen.'), docs.some(d => d.sinTexto || d.tipo === 'img') && el('p.sec', {}, 'Hay fotos o PDF escaneados sin texto reconocido: esos solo se encuentran por título, lugar o notas.'))]; };
   const portada = () => {
     const nuevos = docs.filter(d => d.nuevo).length, favs = docs.filter(d => d.fav).sort((a, b) => b.visto - a.visto), rec = docs.filter(d => d.visto && !d.fav).sort((a, b) => b.visto - a.visto).slice(0, 5), venc = docs.filter(vencido).length, novs = docs.filter(d => d.nov).sort((a, b) => (b.mod || 0) - (a.mod || 0));
-    return [
+    const seguimiento = [tarjetaMina(), tarjetaTerreno(), porConfirmar().length > 0 && el('a.linea.aten', {href: '#porleer'}, `Confirma la lectura de ${n_docs(porConfirmar().length)}`, ico('sigue'))], aMano = favs.length > 0 && [el('h2', {}, 'A mano'), el('div.mano', {}, favs.map(d => el('a', {href: '#d/' + d.id}, mini(d), el('span', {}, d.titulo))))], recientes = rec.length > 0 && [el('h2', {}, 'Abiertos hace poco'), el('ul.docs', {}, rec.map(d => filaDoc(d, null, true)))];
+    const l = [
       CON && lineaSinc('botones'), avisosControl(),
       !docs.length && puedeEditar() && el('div.vacio', {}, el('h2', {}, 'Carga tus primeros documentos'), el('p', {}, 'Elige varios a la vez: PDF, Word, Excel, fotos o un ZIP con carpetas. Se ordenan solos y quedan en el teléfono.'), el('button.btn.pri.todo', {onclick: hojaCargar}, 'Cargar documentos')),
       nuevos > 0 && el('a.linea', {href: '#revisar'}, `Revisar ${n_docs(nuevos)} por ordenar`, ico('sigue')),
       venc > 0 && el('a.linea.mal', {href: '#vencidos'}, `${n_docs(venc)} con fecha vencida`, ico('sigue')),
-      tarjetaMina(), tarjetaTerreno(), porConfirmar().length > 0 && el('a.linea.aten', {href: '#porleer'}, `Confirma la lectura de ${n_docs(porConfirmar().length)}`, ico('sigue')),
-      accesos(),
+      !enPc() && seguimiento, accesos(),
       novs.length > 0 && [el('div.titulo', {}, el('h2', {}, 'Novedades'), el('button', {onclick: async () => { for (const d of novs) { delete d.nov; await guardar(d); } pinta(); }}, 'Marcar como vistas')), el('ul.docs', {}, novs.slice(0, 4).map(d => filaDoc(d, null, true))), novs.length > 4 && el('p.sec.chico', {style: {'margin-top': '10px'}}, `y ${novs.length - 4} más en sus áreas`)],
-      favs.length > 0 && [el('h2', {}, 'A mano'), el('div.mano', {}, favs.map(d => el('a', {href: '#d/' + d.id}, mini(d), el('span', {}, d.titulo))))],
+      !enPc() && aMano,
       el('h2', {}, 'Para todos'), el('div.seps.una', {}, altas().filter(a => a.id === 'comunes').map(fichaArea)), el('h2', {}, 'Áreas'), el('div.seps', {}, altas().filter(a => a.id !== 'comunes').map(fichaArea)),
-      rec.length > 0 && [el('h2', {}, 'Abiertos hace poco'), el('ul.docs', {}, rec.map(d => filaDoc(d, null, true)))]
-    ].flat(9).filter(Boolean);
+      !enPc() && recientes
+    ].flat(9).filter(Boolean), lado = enPc() ? [seguimiento, aMano, recientes].flat(9).filter(Boolean) : [];
+    return enPc() ? [el('div.dosc', {}, el('div', {}, l), el('aside', {'aria-label': 'Seguimiento'}, lado))] : l;
   };
   const caja = el('div.busca', {}, ico('lupa'), entrada, borrar), azul = el('div.azul', {}, el('div.hola', {}, el('h1', {}, saludo()), CON && lineaSinc('texto')), traza(), caja);
-  vista.append(el('div.marca', {}, logo()), azul, cuerpo); pinta(); azul.style.top = 10 - caja.offsetTop + 'px';
+  vista.append(el('div.marca', {}, logo(), !enPc() && el('button.modo', {onclick: () => cambiarModo()}, ico('pc'), 'Vista PC')), azul, cuerpo); pinta(); azul.style.top = 10 - caja.offsetTop + 'px';
   if (primeraVista) { document.body.classList.add('llegada'); setTimeout(() => document.body.classList.remove('llegada'), 1400); primeraVista = false; }
   if (CON) estadoSinc();
 }
@@ -647,7 +681,7 @@ function vArea(id) {
   const fila = el('div.chips', {}), cuerpo = el('div', {});
   const pinta = () => {
     fila.replaceChildren(...[['', 'Todos', l.length], ...grupos.map(([c, x]) => [c.id, c.nombre, x.length])].map(([k, n, x]) => el('button.chip', {'aria-pressed': String(filtroCat === k), onclick: () => { filtroCat = k; const s = fila.scrollLeft; pinta(); fila.scrollLeft = s; }}, `${n} ${x}`)));
-    cuerpo.replaceChildren(...grupos.filter(g => !filtroCat || g[0].id === filtroCat).flatMap(([c, x]) => [el('h2', {}, c.nombre), el('ul.docs', {}, x.map(d => filaDoc(d)))]));
+    cuerpo.replaceChildren(...listaDocs(grupos.filter(g => !filtroCat || g[0].id === filtroCat).map(([c, x]) => [c.nombre, x])));
   };
   vista.append(el('div.banda', {style: tono(a)}, cabecera(a.nombre, a.clave && boton('candado', 'Cerrar área con clave', () => { cerrarArea(a); ir('', true); avisar(a.nombre + ' quedó cerrada'); }), puedeEditar() && boton('mas', 'Opciones del área', () => hojaArea(a))), esDepto(a) && el('a.arriba', {href: '#a/' + a.padre}, cima(a).nombre), !deptos.length && grupos.length > 1 && fila));
   if (CON || salidas.some(s => idsDe(id).includes(s.area))) vista.append(el('a.linea', {href: supervisa() ? '#registros/' + id : '#terreno'}, 'Registros de terreno', ico('sigue')));
@@ -751,7 +785,7 @@ function vAjustes() {
   navigator.storage?.estimate?.().then(async e => { const p = await navigator.storage.persisted?.(); uso.textContent = `${n_docs(docs.length)}, ${peso(docs.reduce((a, d) => a + d.tam, 0))} usados y ${peso(Math.max(0, e.quota - e.usage))} disponibles.` + (p === false && docs.length ? ' El teléfono podría borrar los datos si queda sin espacio: mantén un respaldo.' : ''); });
   const dias = aj.respaldo ? Math.floor((Date.now() - aj.respaldo) / 864e5) : -1;
   vista.append(...[el('h1', {}, 'Ajustes'), CON && seccionCuenta(),
-    el('h2', {}, 'En este teléfono'), estado, uso,
+    el('h2', {}, enPc() ? 'En este equipo' : 'En este teléfono'), estado, uso,
     !instalada && (instalar ? el('button.btn.pri.todo', {onclick: async () => { instalar.prompt(); await instalar.userChoice; instalar = null; pintar(); }}, 'Instalar en el teléfono') : el('p.sec', {}, esIOS ? 'Para instalarla: en Safari toca Compartir y luego «Agregar a inicio». Carga los documentos desde la app ya instalada.' : 'Para instalarla: en el menú de Chrome toca «Instalar app» o «Agregar a pantalla principal».')),
     puedeEditar() && [el('h2', {}, 'Respaldo'), el('p' + (docs.length && (dias < 0 || dias > 30) ? '.mal' : '.sec'), {}, dias < 0 ? 'Aún no has guardado un respaldo. Si se pierde el teléfono, se pierden los documentos.' : dias === 0 ? 'Último respaldo: hoy.' : `Último respaldo: hace ${dias} día${dias > 1 ? 's' : ''}.`),
     el('div.pila', {}, el('button.btn.pri', {onclick: () => empaquetar()}, 'Crear respaldo'), el('button.btn', {onclick: () => { destino = ''; $('#in-archivos').click(); }}, 'Abrir un respaldo o envío')),
@@ -760,7 +794,8 @@ function vAjustes() {
     porLeerTexto().length > 0 && [el('h2', {}, 'Escaneados'), el('p.sec', {}, `Hay ${n_docs(porLeerTexto().length)} sin texto reconocido. Al leerlos se pueden encontrar por su contenido.`), (() => { const b = el('button.btn.todo', {onclick: () => { b.disabled = true; ocrPendientes(porLeerTexto(), (t, _, fin) => { if (t) b.textContent = t; if (fin) setTimeout(quieto, 1500); }); }}, 'Leer su texto'); return b; })()],
     el('h2', {}, 'Documentos de terreno'), el('p.sec', {}, 'Los que cada equipo debe fotografiar antes de bajar.'), el('button.btn.todo', {onclick: hojaFormatos}, 'Editar la lista'),
     el('h2', {}, 'Tipos de documento'), el('p.sec', {}, 'Sus palabras clave deciden cómo se clasifica cada documento al cargarlo.'), listaOrden('cats', cats, hojaCat), el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => hojaCat(null)}, 'Agregar tipo')],
-    el('h2', {}, 'Pantalla'), el('div.fila', {}, [['auto', 'Según el teléfono'], ['claro', 'Clara'], ['oscuro', 'Oscura']].map(([k, n]) => el('button.chip', {'aria-pressed': String(aj.tema === k), onclick: async () => { await ajustar('tema', k); ponerTema(); const y = scrollY; pintar(); scrollTo(0, y); }}, n)))].flat(9).filter(Boolean));
+    el('h2', {}, 'Vista'), el('p.sec', {}, 'Muestra los mismos datos con otra distribución. Se guarda solo en este equipo.'), el('div.fila', {}, [['auto', 'Automática'], ['celular', 'Celular'], ['pc', 'Computador']].map(([k, n]) => el('button.chip', {'aria-pressed': String(aj.modo === k), onclick: () => aj.modo !== k && cambiarModo(k)}, n))),
+    el('h2', {}, 'Colores'), el('div.fila', {}, [['auto', enPc() ? 'Según el equipo' : 'Según el teléfono'], ['claro', 'Clara'], ['oscuro', 'Oscura']].map(([k, n]) => el('button.chip', {'aria-pressed': String(aj.tema === k), onclick: async () => { await ajustar('tema', k); ponerTema(); const y = scrollY; pintar(); scrollTo(0, y); }}, n)))].flat(9).filter(Boolean));
 }
 const quieto = () => { const y = scrollY; pintar(); scrollTo(0, y); };
 const listaOrden = (st, l, abrir) => el('ul.lista', {}, l.map((c, i) => el('li', {}, el('button.t', {onclick: () => abrir(c)}, c.nombre),
@@ -862,6 +897,16 @@ class Hojas { // páginas con zoom de dos dedos y dibujo solo de lo visible
   }
   fin() { this.obs.disconnect(); this.ro.disconnect(); clearTimeout(this.t); for (const i of [...this.vivas.keys()]) this.suelta(i); }
 }
+let ladoDe = '', ladoTexto = '', ladoAlto = 0; // la lista conserva su filtro y su posición al pasar de un documento a otro
+function listaAlLado(d) {
+  const desde = decodeURIComponent(pila.at(-2) || ''), [v, k] = desde.split('/'), orden = (x, y) => x.titulo.localeCompare(y.titulo, 'es', {numeric: true}), hallados = !desde && q.trim().length > 1 ? buscar(q).slice(0, 60).map(r => r.d) : null;
+  const [t, l] = hallados?.includes(d) ? ['Resultados', hallados] : v === 't' && d.cat === k ? [cat(k).nombre, docs.filter(x => x.cat === k && x.area).sort(orden)] : [nombreLargo(d.area) || 'Documentos', docs.filter(x => x.area === d.area).sort((x, y) => cats.findIndex(c => c.id === x.cat) - cats.findIndex(c => c.id === y.cat) || orden(x, y))], de = t + '|' + (hallados ? q : '');
+  if (ladoDe !== de) { ladoDe = de; ladoTexto = ''; ladoAlto = 0; }
+  const ul = el('ul', {onscroll: () => { ladoAlto = ul.scrollTop; }}), i = el('input.campo', {type: 'search', value: ladoTexto, placeholder: 'Filtrar esta lista', 'aria-label': 'Filtrar esta lista', oninput: () => { ladoTexto = i.value; ladoAlto = 0; pinta(); }});
+  const pinta = () => { const w = norm(ladoTexto.trim()), x = l.filter(y => !w || norm([y.titulo, y.codigo, y.lugar].join(' ')).includes(w)); ul.replaceChildren(...(x.length ? x.map(y => el('li', {}, el('a', {href: '#d/' + y.id, 'aria-current': y === d ? 'true' : null}, mini(y), el('span', {}, el('b', {}, y.titulo), el('span.sec', {}, [cat(y.cat).nombre, y.version && 'Rev. ' + y.version].filter(Boolean).join(', ')), faltaLeer(y) && el('span.nov.pl', {}, 'Por leer'))))) : [el('li.sec', {}, 'Nada con ese texto.')])); };
+  pinta(); requestAnimationFrame(() => { ul.scrollTop = ladoAlto; ul.querySelector('[aria-current]')?.scrollIntoView({block: 'nearest'}); });
+  return el('aside', {id: 'lado', 'aria-label': 'Lista de documentos'}, el('h2', {}, t), l.length > 7 && i, ul);
+}
 async function vDoc(id, pag) {
   const d = docs.find(x => x.id === id) || (suelto?.id === id ? suelto : null); if (!d) return ir(id?.startsWith('r-') ? 'terreno' : '', true);
   const limpiar = []; let vivo = true; cerrarVisor = () => { vivo = false; limpiar.forEach(f => f()); pantalla?.release?.().catch(() => {}); pantalla = null; };
@@ -869,7 +914,7 @@ async function vDoc(id, pag) {
   const sup = el('div.vb.sup', {}), cuerpo = el('div.rollo', {tabindex: 0}), inf = el('div.vb.inf', {}), v = el('div', {id: 'visor'}, sup, cuerpo, inf);
   const fav = el('button.ico.fav', {'aria-label': 'Dejar a mano', 'aria-pressed': String(d.fav), onclick: async () => { d.fav = !d.fav; fav.setAttribute('aria-pressed', String(d.fav)); await guardar(d); avisar(d.fav ? 'Quedó a mano en el inicio' : 'Ya no está a mano'); }}, ico('estrella'));
   const normal = () => sup.replaceChildren(boton('atras', 'Volver', volver), el('h1', {}, d.titulo), ...(d.suelto ? [el('button.btn.mini1', {onclick: async () => { let b = d.blob; if (d.marca) try { b = await conSello(b, [d.marca, ...marcaDe({}).slice(4)], d.marca); } catch (x) { console.warn(x); return avisar('No se pudo sellar esta copia'); } entregar(new File([b], nombreSeguro(d.titulo + (d.marca ? ' ' + d.marca : '')) + '.pdf', {type: 'application/pdf'}), true); }}, 'Compartir')] : [fav, boton('mas', 'Datos y opciones', () => hojaDoc(d))]));
-  normal(); inf.hidden = true; vista.append(v); pagActual = pag || 1;
+  normal(); inf.hidden = true; vista.append(v); pagActual = pag || 1; document.body.classList.toggle('con-lista', enPc() && !d.suelto); if (enPc() && !d.suelto) vista.prepend(listaAlLado(d));
   const tira = d.banda || (vencido(d) ? esExterno(d) ? `Regía hasta el ${fecha(d.vence)}. Confirma si hay una más nueva.` : `Venció el ${fecha(d.vence)}.` : d.sol === 'revision' ? 'En revisión: todavía no está aprobado' : ''); if (tira) sup.after(el('p.tira', {role: 'note'}, tira));
   if (!d.suelto) { d.visto = Date.now(); delete d.nov; guardar(d); }
   navigator.wakeLock?.request('screen').then(l => vivo ? pantalla = l : l.release()).catch(() => {});
@@ -1413,7 +1458,7 @@ async function enviarPendientes() {
 let mesReg = hoy().slice(0, 7);
 async function vRegistros(idArea) {
   if (!CON || !supervisa()) return ir('terreno', true);
-  const c = el('div', {}, el('p.sec', {}, 'Cargando…')), m = el('input', {type: 'month', value: mesReg, max: hoy().slice(0, 7), 'aria-label': 'Mes', onchange: () => { if (m.value) { mesReg = m.value; pintar(); } }}), a = area(idArea);
+  const c = el('div.regs', {}, el('p.sec', {}, 'Cargando…')), m = el('input', {type: 'month', value: mesReg, max: hoy().slice(0, 7), 'aria-label': 'Mes', onchange: () => { if (m.value) { mesReg = m.value; pintar(); } }}), a = area(idArea);
   vista.append(el('div.banda', {style: a && tono(a)}, cabecera(a ? 'Registros ' + a.nombre : 'Registros del equipo')), el('label.c', {style: {margin: '0 0 6px'}}, 'Mes', m), c);
   try {
     const [y, k] = mesReg.split('-').map(Number), fin = k === 12 ? `${y + 1}-01-01` : `${y}-${String(k + 1).padStart(2, '0')}-01`, l = await pedir(`/rest/v1/registros?select=*&fecha=gte.${mesReg}-01&fecha=lt.${fin}${a ? `&area=in.(${idsDe(a.id)})` : ''}&order=fecha.desc,creado&limit=1000`).then(l => l.map(r => ({...r, fecha: String(r.fecha).slice(0, 10)}))), uso = await pedir('/rest/v1/rpc/uso_nube', {metodo: 'POST', json: {}}).catch(() => null);
@@ -1514,10 +1559,12 @@ const celM = f => [f.codigo, f.titulo, f.tipo, cima(area(f.area))?.nombre || f.a
 async function vMaestro() {
   if (!CON || !(controla() || supervisa())) return ir('', true); const c = el('div', {}, el('p.sec', {}, 'Cargando…')); vista.append(el('div.banda', {}, cabecera('Listado maestro')), c);
   try {
-    const l = await maestro(); let est = '', ori = '', tx = ''; const chips = el('div.chips', {}), ul = el('ul.maestro', {}), cuenta = el('p.sec', {style: {margin: '14px 0 0'}}), b = el('input.campo', {type: 'search', placeholder: 'Código, título o labor', 'aria-label': 'Filtrar', oninput: () => { tx = norm(b.value.trim()); pinta(); }});
+    const l = await maestro(); let est = '', ori = '', tx = ''; const chips = el('div.chips', {}), ul = enPc() ? el('div', {}) : el('ul.maestro', {}), cuenta = el('p.sec', {style: {margin: '14px 0 0'}}), b = el('input.campo', {type: 'search', placeholder: 'Código, título o labor', 'aria-label': 'Filtrar', oninput: () => { tx = norm(b.value.trim()); pinta(); }});
     const ve = () => l.filter(f => (!est || f.estado === est) && (!ori || (ori === 'x' ? f.externo : !f.externo)) && (!tx || norm([f.codigo, f.titulo, f.lugar, area(f.area)?.nombre].join(' ')).includes(tx))).sort((a, z) => (a.vence || '9').localeCompare(z.vence || '9') || a.titulo.localeCompare(z.titulo, 'es', {numeric: true}));
     const pinta = () => { const v = ve(), ch = (t, on, fn) => el('button.chip', {'aria-pressed': String(on), onclick: () => { fn(); pinta(); }}, t); chips.replaceChildren(ch(`Todos ${l.length}`, !est && !ori, () => est = ori = ''), ...['Vencido', 'Por vencer', 'En revisión'].map(e => [e, l.filter(f => f.estado === e).length]).filter(x => x[1]).map(([e, n]) => ch(`${e} ${n}`, est === e, () => est = est === e ? '' : e)), ch('Worldfine', ori === 'i', () => ori = ori === 'i' ? '' : 'i'), ch('Mandante', ori === 'x', () => ori = ori === 'x' ? '' : 'x'));
-      cuenta.textContent = n_docs(v.length); ul.replaceChildren(...v.slice(0, 300).map(f => el('li', {}, el('a', {href: controla() ? '#historial/' + f.id : docs.some(d => d.id === f.id) ? '#d/' + f.id : '#maestro'}, el('span', {}, el('b', {}, f.titulo), el('span.sec', {}, [f.codigo || (!f.externo && f.tipo === 'Procedimientos' ? 'Sin código' : ''), f.version && 'Rev. ' + f.version, area(f.area)?.nombre, f.externo && 'Mandante', f.vence && (f.vence < hoy() ? 'venció el ' : 'vence el ') + fecha(f.vence)].filter(Boolean).join(', '))), luz(f.estado))))); };
+      cuenta.textContent = n_docs(v.length); const irA = f => controla() ? '#historial/' + f.id : docs.some(d => d.id === f.id) ? '#d/' + f.id : null;
+      if (enPc()) return ul.replaceChildren(tabla('t-maestro', ['Título', 'Código', 'Tipo', 'Área', 'Origen', 'Rev.', 'Vence', 'Responsable', 'Estado'], v.slice(0, 300).map(f => ({ir: irA(f), celdas: [el('b', {}, f.titulo), f.codigo || (!f.externo && f.tipo === 'Procedimientos' ? 'Sin código' : ''), f.tipo, nombreLargo(f.area) || '', f.externo ? 'Mandante' : 'Worldfine', f.version || '', f.vence ? fecha(f.vence) : '', f.responsable || '', luz(f.estado)]}))));
+      ul.replaceChildren(...v.slice(0, 300).map(f => el('li', {}, el('a', {href: controla() ? '#historial/' + f.id : docs.some(d => d.id === f.id) ? '#d/' + f.id : '#maestro'}, el('span', {}, el('b', {}, f.titulo), el('span.sec', {}, [f.codigo || (!f.externo && f.tipo === 'Procedimientos' ? 'Sin código' : ''), f.version && 'Rev. ' + f.version, area(f.area)?.nombre, f.externo && 'Mandante', f.vence && (f.vence < hoy() ? 'venció el ' : 'vence el ') + fecha(f.vence)].filter(Boolean).join(', '))), luz(f.estado))))); };
     c.replaceChildren(b, chips, cuenta, ul, el('div.pila', {}, el('button.btn.pri', {onclick: () => bajarXlsx([{nombre: 'Listado maestro', cols: COLS_M, filas: ve().map(celM)}], 'Listado maestro ' + hoy())}, 'Descargar en Excel'))); chips.style.margin = '12px -16px 0'; pinta();
   } catch (e) { console.warn(e); c.replaceChildren(el('p.mal', {}, porQue(e))); }
 }
@@ -1778,6 +1825,10 @@ function vMina() {
   if (veTodos()) vista.append(el('a.linea', {href: '#ingresos'}, 'Registro de entradas y salidas', ico('sigue')));
   if (puedeEditar()) vista.append(el('button.linea', {onclick: hojaMinas}, 'Editar minas y sectores', ico('sigue')), lineaSinc('botones'));
   vista.append(el('p.sec.chico', {style: {'margin-top': '18px'}}, 'Muestra la última marca de cada persona, no su posición en vivo. Es un apoyo interno y no reemplaza el control de ingreso de la mina.'));
+  if (enPc()) { // el esquema a un lado y las personas al otro
+    const h = [...vista.children].slice(1), der = h.filter(x => x.matches('h2,ul.adentro,details')), izq = h.filter(x => !der.includes(x));
+    if (!d.length) der.unshift(el('p.sec', {}, 'Nadie está marcado dentro de la mina.')); vista.append(el('div.dosc.parejas', {}, el('div', {}, izq), el('section', {'aria-label': 'Personas'}, der)));
+  }
 }
 function mapaMinas(d) { // esquema: superficie arriba, portal y sectores hacia abajo
   const grupos = []; for (const m of [...minas(), ...[...new Set(d.map(x => x.mina))].filter(id => !minas().some(m => m.id === id)).map(laMina)]) { const g = m.une && grupos.find(g => g[0].une === m.une); g ? g.push(m) : grupos.push([m]); }
@@ -1866,7 +1917,8 @@ async function vIngresos() {
   try {
     const l = await pedir('/rest/v1/rpc/mina_historial', {metodo: 'POST', json: {p_desde: new Date(desdeIng + 'T00:00:00').toISOString(), p_hasta: new Date(enDias(hastaIng, 1) + 'T00:00:00').toISOString()}}), h = t => new Date(t).toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit', hour12: false}); let dia = '';
     const cierre = x => x.salio ? `${h(x.entro)} a ${h(x.salio)}${diaDe(x.salio) !== diaDe(x.entro) ? ' del ' + fecha(diaDe(x.salio)).slice(0, 5) : ''}, ${durar(Date.parse(x.salio) - Date.parse(x.entro))}` : x.otra_entrada ? `${h(x.entro)}, sin salida marcada` : `${h(x.entro)}, sigue dentro`;
-    c.replaceChildren(...(l.length ? l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && el('h2', {}, fecha(dia = f)); return [t, el('div.reg', {}, el('b', {}, x.nombre), el('p.sec.chico', {}, [laMina(x.mina).nombre, x.sectores].filter(Boolean).join(': ')), el('p' + (x.salio ? '' : '.mal'), {}, cierre(x)))]; }).filter(Boolean) : [el('p.sec', {style: {'margin-top': '16px'}}, 'No hay entradas en esas fechas.')]));
+    if (enPc() && l.length) c.replaceChildren(tabla('t-ingresos', ['Nombre', 'Área', 'Mina', 'Sectores', 'Entró', 'Salió', 'Tiempo dentro', 'Marcó'], l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && {titulo: fecha(dia = f)}; return [t, {celdas: [el('b', {}, x.nombre), nombreLargo(x.area) || '', laMina(x.mina).nombre, x.sectores || '', h(x.entro), x.salio ? horaDe(x.salio) : el('span.mal', {}, x.otra_entrada ? 'Sin salida marcada' : 'Sigue dentro'), x.salio ? durar(Date.parse(x.salio) - Date.parse(x.entro)) : '', [...new Set([x.marco, x.marco_salida].filter(Boolean))].join(' y ')]}]; }).filter(Boolean)));
+    else c.replaceChildren(...(l.length ? l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && el('h2', {}, fecha(dia = f)); return [t, el('div.reg', {}, el('b', {}, x.nombre), el('p.sec.chico', {}, [laMina(x.mina).nombre, x.sectores].filter(Boolean).join(': ')), el('p' + (x.salio ? '' : '.mal'), {}, cierre(x)))]; }).filter(Boolean) : [el('p.sec', {style: {'margin-top': '16px'}}, 'No hay entradas en esas fechas.')]));
     if (l.length) c.prepend(el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => { bajarXlsx([{nombre: 'Entradas y salidas', cols: [['Fecha', 13], ['Nombre', 32], ['Área', 28], ['Mina de entrada', 20], ['Sectores', 34], ['Entró', 9], ['Salida estimada', 16], ['Salió', 17], ['Portal de salida', 20], ['Horas dentro', 13], ['Marcó entrada', 26], ['Marcó salida', 26], ['Observación', 24]], filas: l.map(x => [{f: diaDe(x.entro)}, x.nombre, nombreLargo(x.area) || '', laMina(x.mina).nombre, x.sectores || '', h(x.entro), x.regreso ? momento(x.regreso) : '', x.salio ? momento(x.salio) : '', x.mina_salida ? laMina(x.mina_salida).nombre : '', x.salio ? Math.round((Date.parse(x.salio) - Date.parse(x.entro)) / 36e3) / 100 : '', x.marco, x.marco_salida || '', x.salio ? '' : x.otra_entrada ? 'Sin salida marcada' : 'Sigue dentro'])}], `Entradas y salidas ${desdeIng} a ${hastaIng}`); }}, 'Descargar en Excel'));
   } catch (e) { console.warn(e); c.replaceChildren(el('p.mal', {}, faltaTabla(e) ? 'Falta ejecutar supabase_v2.4.sql en Supabase.' : 'No se pudo cargar. Este registro se consulta con internet.')); }
 }
@@ -1912,18 +1964,28 @@ const colorBarra = v => { const o = aj.tema === 'oscuro' || (aj.tema === 'auto' 
 oscuro.addEventListener('change', () => colorBarra(ruta()[0]));
 function pintar() {
   const [a, b, c] = ruta(), clave = location.hash;
-  cerrarVisor?.(); cerrarVisor = null; document.body.classList.remove('visor'); vista.replaceChildren();
-  const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; if (fuera) { fuera(); colorBarra(''); previa = clave; return; }
+  cerrarVisor?.(); cerrarVisor = null; document.body.classList.remove('visor', 'con-lista'); vista.replaceChildren();
+  const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; document.body.classList.toggle('sin-menu', !!fuera); if (fuera) { fuera(); colorBarra(''); previa = clave; return; }
   $('#nav-cargar').lastChild.textContent = puedeEditar() ? 'Cargar' : 'Actualizar'; $('#nav-cargar').classList.toggle('gira', !puedeEditar()); $('#nav-cargar svg path').setAttribute('d', puedeEditar() ? 'M12 5v14M5 12h14' : 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6');
   ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b), control: vControl, aprobar: vAprobar, maestro: vMaestro, historial: () => vHistorial(b), observaciones: vObservaciones, vigencias: vVigencias, auditoria: vAuditoria, bitacora: vBitacora, trabajadores: vTrabajadores, mina: vMina, ingresos: vIngresos}[a] || vInicio)();
   const enT = ['terreno', 'salida', 'registros', 'mina', 'ingresos'].includes(a); $('#nav-terreno').toggleAttribute('aria-current', enT); $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes' && !enT); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
+  if (enPc()) pintarLado(a, b);
   colorBarra(a); scrollTo(0, scrolls[clave] || 0); previa = clave;
 }
+function pintarLado(a, b) { // menú de la vista de computador
+  $('#nav-mina').hidden = !conMina(); $('#nav-control').hidden = !CON || !(controla() || supervisa());
+  const dentro = conMina() ? dentroMina() : [], doc = a === 'd' ? docs.find(d => d.id === b)?.area : '', act = a === 'a' ? b : doc, cual = a === 'mina' || a === 'ingresos' ? 'mina' : ['terreno', 'salida', 'registros'].includes(a) ? 'terreno' : ['ajustes', 'personas'].includes(a) ? 'ajustes' : ['control', 'aprobar', 'maestro', 'historial', 'lecturas', 'observaciones', 'vigencias', 'auditoria', 'bitacora', 'trabajadores'].includes(a) ? 'control' : 'inicio';
+  for (const k of ['inicio', 'mina', 'terreno', 'control', 'ajustes']) $('#nav-' + k).toggleAttribute('aria-current', k === cual && !act);
+  $('#nav-mina i').textContent = dentro.length || ''; $('#nav-mina i').className = peor(dentro);
+  const una = x => { const suyas = idsDe(x.id), n = docs.filter(d => suyas.includes(d.area)).length; return el('a' + (x.padre ? '.sub' : ''), {href: '#a/' + x.id, 'aria-current': x.id === act ? 'true' : null}, el('span.punto', {style: tono(x)}), el('span', {}, x.nombre), !abierta(x) ? ico('candado') : sinBajar(x.id) ? ico('nube') : n > 0 && el('small', {}, String(n))); };
+  const y = $('#nav-areas').scrollTop; $('#nav-areas').replaceChildren(...altas().flatMap(x => [una(x), ...hijos(x.id).map(una)])); $('#nav-areas').scrollTop = y;
+}
+$('#nav-modo').addEventListener('click', () => cambiarModo());
 const quietoYa = matchMedia('(prefers-reduced-motion: reduce)');
 const nivel = h => altura((h || '#').slice(1));
 function cambiar() { // la carpeta tocada se abre en su pantalla; al volver, se cierra en su lugar
   const antes = previa, dir = nivel(location.hash) >= nivel(antes) ? 'entra' : 'sale';
-  if (!document.startViewTransition || quietoYa.matches || document.hidden) return pintar();
+  if (!document.startViewTransition || quietoYa.matches || document.hidden || enPc()) return pintar();
   document.documentElement.dataset.dir = dir;
   const t = document.startViewTransition(() => { pintar(); const m = /^#a\/(.+)$/.exec(decodeURIComponent(antes || '')); if (m && !ruta()[0]) { const f = [...document.querySelectorAll('.sep')].find(x => x.dataset.area === m[1]); if (f) f.style.viewTransitionName = 'area'; } });
   t.ready.catch(() => {}); t.updateCallbackDone.catch(e => { console.error(e); }); t.finished.catch(() => {}).finally(() => document.querySelectorAll('.sep').forEach(f => f.style.viewTransitionName = ''));
