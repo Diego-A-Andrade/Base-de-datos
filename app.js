@@ -21,7 +21,7 @@ function el(tag, at = {}, ...hijos) {
 const ICO = {
   atras: 'M15 5l-7 7 7 7', cerrar: 'M6 6l12 12M18 6L6 18', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4',
   estrella: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z', mas: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
-  menos: 'M5 12h14', suma: 'M12 5v14M5 12h14', sube: 'M6 15l6-6 6 6', baja: 'M6 9l6 6 6-6', sigue: 'M9 5l7 7-7 7', candado: 'M8 11V8a4 4 0 0 1 8 0v3M5 11h14v9H5z', camara: 'M4 7h4l1.500-2.500h5L16 7h4v12H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', radio: 'M7 9h10v12H7zM9.500 9V3M10 13h4M10 17h.01M14 17h.01', listo: 'M5 12.500l4.500 4.500L19 7.500', telefono: 'M6 3.500h3.500l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500V18a2.500 2.500 0 0 1-2.500 2.500A15.500 15.500 0 0 1 3.500 6 2.500 2.500 0 0 1 6 3.500', nube: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.600a4.200 4.200 0 0 1-.5 8.400M12 11v8M9 16.500l3 3 3-3'
+  mina: 'M2.500 20.500h19M4 20.500V12a8 8 0 0 1 16 0v8.500M9 20.500V13a3 3 0 0 1 6 0v7.500', gira: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6', menos: 'M5 12h14', suma: 'M12 5v14M5 12h14', sube: 'M6 15l6-6 6 6', baja: 'M6 9l6 6 6-6', sigue: 'M9 5l7 7-7 7', candado: 'M8 11V8a4 4 0 0 1 8 0v3M5 11h14v9H5z', camara: 'M4 7h4l1.500-2.500h5L16 7h4v12H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', radio: 'M7 9h10v12H7zM9.500 9V3M10 13h4M10 17h.01M14 17h.01', listo: 'M5 12.500l4.500 4.500L19 7.500', telefono: 'M6 3.500h3.500l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500V18a2.500 2.500 0 0 1-2.500 2.500A15.500 15.500 0 0 1 3.500 6 2.500 2.500 0 0 1 6 3.500', nube: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.600a4.200 4.200 0 0 1-.5 8.400M12 11v8M9 16.500l3 3 3-3'
 };
 function ico(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
@@ -616,7 +616,7 @@ function vInicio() {
       !docs.length && puedeEditar() && el('div.vacio', {}, el('h2', {}, 'Carga tus primeros documentos'), el('p', {}, 'Elige varios a la vez: PDF, Word, Excel, fotos o un ZIP con carpetas. Se ordenan solos y quedan en el teléfono.'), el('button.btn.pri.todo', {onclick: hojaCargar}, 'Cargar documentos')),
       nuevos > 0 && el('a.linea', {href: '#revisar'}, `Revisar ${n_docs(nuevos)} por ordenar`, ico('sigue')),
       venc > 0 && el('a.linea.mal', {href: '#vencidos'}, `${n_docs(venc)} con fecha vencida`, ico('sigue')),
-      tarjetaTerreno(), porConfirmar().length > 0 && el('a.linea.aten', {href: '#porleer'}, `Confirma la lectura de ${n_docs(porConfirmar().length)}`, ico('sigue')),
+      tarjetaMina(), tarjetaTerreno(), porConfirmar().length > 0 && el('a.linea.aten', {href: '#porleer'}, `Confirma la lectura de ${n_docs(porConfirmar().length)}`, ico('sigue')),
       accesos(),
       novs.length > 0 && [el('div.titulo', {}, el('h2', {}, 'Novedades'), el('button', {onclick: async () => { for (const d of novs) { delete d.nov; await guardar(d); } pinta(); }}, 'Marcar como vistas')), el('ul.docs', {}, novs.slice(0, 4).map(d => filaDoc(d, null, true))), novs.length > 4 && el('p.sec.chico', {style: {'margin-top': '10px'}}, `y ${novs.length - 4} más en sus áreas`)],
       favs.length > 0 && [el('h2', {}, 'A mano'), el('div.mano', {}, favs.map(d => el('a', {href: '#d/' + d.id}, mini(d), el('span', {}, d.titulo))))],
@@ -929,7 +929,7 @@ async function vDoc(id, pag) {
 const CON = (() => { const c = window.CONEXION || {}, url = (c.url || '').trim().replace(/\/+$/, ''), clave = (c.clave || '').trim(); return url && clave ? {url, clave} : null; })();
 const claveSecreta = CON && (/^sb_secret_/.test(CON.clave) || (() => { try { return JSON.parse(atob(CON.clave.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } })());
 let ses = CON ? await leer('ajustes', 'sesion') || null : null, ultimoIntento = 0, renovando = null;
-for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas']) aj[k] = await leer('ajustes', k);
+for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'mina', 'minaCola', 'ultimaMina', 'minaSectores']) aj[k] = await leer('ajustes', k);
 const sinc = {va: false, texto: '', hecho: 0, total: 0, espera: null, error: ''};
 const puedeEditar = () => !CON || !!(ses?.perfil?.activo && ses.perfil.editor), esJef = () => !!ses?.perfil?.jefatura, esAdmin = () => !!(ses?.perfil?.activo && ses.perfil.admin);
 const guardarSes = () => escribir([['ajustes', ses, 'sesion']]);
@@ -978,9 +978,9 @@ async function sincronizar(manual) {
   try {
     const [pf] = await pedir('/rest/v1/perfiles?select=*&id=eq.' + ses.id), antes = JSON.stringify(ses.perfil);
     ses.perfil = pf || {...ses.perfil, activo: false}; await guardarSes(); repintar = JSON.stringify(ses.perfil) !== antes;
-    if (!ses.perfil.activo) { await borrarDelTelefono(); await ajustar('trab', undefined); await ajustar('alertas', undefined); repintar = true; return; }
+    if (!ses.perfil.activo) { await borrarDelTelefono(); await ajustar('trab', undefined); await ajustar('alertas', undefined); await ajustar('mina', undefined); repintar = true; return; }
     if (claveObligada()) return;
-    await sincronizarTerreno(); await sincronizarControl();
+    await sincronizarMina().catch(e => { if (sinRed(e) || ses?.muerta) throw e; console.warn(e); }); await sincronizarTerreno(); await sincronizarControl();
     const [sa, st, sd] = await Promise.all([todasLasFilas('areas', 'orden,id'), todasLasFilas('tipos', 'orden,id'), todasLasFilas('documentos', 'id')]);
     // 1. retirar lo que ya no está publicado o ya no puede ver
     const vivos = new Set(sd.map(f => f.id));
@@ -1051,7 +1051,7 @@ async function bajarDoc(f) {
   await escribir(await ops(d, blob, tx)); docs = docs.filter(y => y.id !== d.id); docs.push(d); textos.set(d.id, tx);
 }
 
-const porPublicar = () => { const l = docs.filter(d => (d.pend || (!d.srvMod && !d.sol)) && !d.nuevo && d.area), n = l.length + (aj.borrados || []).length + areas.filter(a => a.pend).length + cats.filter(c => c.pend).length + (aj.borradosA || []).length + (aj.borradosT || []).length + ['contactos', 'formatos'].filter(k => aj.cfg?.[k]?.pend).length; return {l, n}; };
+const porPublicar = () => { const l = docs.filter(d => (d.pend || (!d.srvMod && !d.sol)) && !d.nuevo && d.area), n = l.length + (aj.borrados || []).length + areas.filter(a => a.pend).length + cats.filter(c => c.pend).length + (aj.borradosA || []).length + (aj.borradosT || []).length + ['contactos', 'formatos', 'minas'].filter(k => aj.cfg?.[k]?.pend).length; return {l, n}; };
 function hojaPublicar() {
   const {l, n} = porPublicar(), b = aj.borrados || [], otros = n - l.length - b.length, lista = (t, x) => x.length > 0 && [el('h3', {}, t), el('ul.res', {}, x.slice(0, 15).map(d => el('li', {}, d.titulo, d.area && el('span.sec', {}, ' ' + area(d.area)?.nombre))), x.length > 15 && el('li.sec', {}, `y ${x.length - 15} más`))];
   abrirHoja(el('h2', {}, 'Publicar cambios'), el('p.sec', {}, 'Los verán las personas con acceso a cada área la próxima vez que abran la app con internet.'), aj.control?.aprobacion && l.some(d => !esExterno(d) && d.srvArch?.hash !== d.hash) && el('p', {}, 'Los documentos nuevos de Worldfine se envían primero a aprobación. Lo que entrega el mandante se publica directo.'), lista('Nuevos o modificados', l), lista('Se retiran', b), otros > 0 && el('p', {}, `También ${otros} cambio${otros > 1 ? 's' : ''} en áreas, contactos o listas.`),
@@ -1069,7 +1069,7 @@ async function publicar() {
     const intento = async (nombre, fn) => { try { await fn(); return true; } catch (e) { if (sinRed(e) || ses.muerta) throw e; console.warn(e); malos.push(`${nombre}: ${motivo(e)}`); return false; } };
     for (const a of areas.filter(a => a.pend).sort((x, y) => !!x.padre - !!y.padre)) await intento(a.nombre, async () => { await subirFila('areas', {id: a.id, nombre: a.nombre, color: a.color, orden: a.orden, restringida: !!a.restringida, ...(!sin18() && {padre: a.padre || null})}); a.pend = false; a.srv = true; await escribir([['areas', a]]); });
     for (const c of cats.filter(c => c.pend)) await intento(c.nombre, async () => { await subirFila('tipos', {id: c.id, nombre: c.nombre, claves: c.claves || '', area: c.area || '', orden: c.orden, ...(!sin16 && c.dias !== undefined && {dias: c.dias, externo: !!c.externo})}); c.pend = false; c.srv = true; await escribir([['cats', c]]); });
-    for (const k of ['contactos', 'formatos']) if (aj.cfg?.[k]?.pend) await intento(k === 'contactos' ? 'Contactos y radio' : 'Documentos de terreno', async () => { await subirFila('config', {id: k, valor: aj.cfg[k].valor}); aj.cfg[k].pend = false; await ajustar('cfg', aj.cfg); });
+    for (const k of ['contactos', 'formatos', 'minas']) if (aj.cfg?.[k]?.pend) await intento({contactos: 'Contactos y radio', formatos: 'Documentos de terreno', minas: 'Minas y sectores'}[k], async () => { await subirFila('config', {id: k, valor: aj.cfg[k].valor}); aj.cfg[k].pend = false; await ajustar('cfg', aj.cfg); });
     for (const [i, d] of l.entries()) {
       que.textContent = `${i + 1} de ${l.length}: ${d.titulo}`; barra.value = i;
       await intento(d.titulo, async () => {
@@ -1160,7 +1160,7 @@ function vRecupera() {
 }
 async function entrar(correo, pass) {
   const j = await auth('token?grant_type=password', {email: correo, password: pass}), previo = await leer('ajustes', 'ultimo');
-  if (previo && previo !== j.user.id) { await borrarDelTelefono(true); await ajustar('sigo', undefined); await ajustar('nube', undefined); await ajustar('listas', undefined); await ajustar('leidas', undefined); await ajustar('porEnviar', undefined); for (const k of ['control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'ultimaSalida']) await ajustar(k, undefined); } // otra persona en el mismo teléfono
+  if (previo && previo !== j.user.id) { await borrarDelTelefono(true); await ajustar('sigo', undefined); await ajustar('nube', undefined); await ajustar('listas', undefined); await ajustar('leidas', undefined); await ajustar('porEnviar', undefined); for (const k of ['control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'ultimaSalida', 'mina', 'ultimaMina']) await ajustar(k, undefined); } // otra persona en el mismo teléfono
   ses = {...tomar(j), id: j.user.id, ...(j.user.email.endsWith(DOMINIO_RUT) ? {correo: '', rut: j.user.email.slice(0, -DOMINIO_RUT.length).toUpperCase()} : {correo: j.user.email}), perfil: null};
   const [pf] = await pedir('/rest/v1/perfiles?select=*&id=eq.' + ses.id); ses.perfil = pf || {activo: false};
   await ajustar('ultimo', ses.id); await guardarSes(); salidas = await misSalidas(); ir('', true); sincronizar();
@@ -1182,9 +1182,9 @@ function vClaveNueva() { // obligatoria: no hay forma de seguir sin crearla
 }
 async function salir() {
   const t = ses?.acceso; if (t && navigator.onLine) auth('logout?scope=local', undefined, 'POST', t).catch(() => {});
-  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube'], ['ajustes', null, 'listas'], ['ajustes', null, 'leidas'], ['ajustes', null, 'porEnviar'], ...['control', 'vig', 'obs', 'obsVistas', 'trab', 'alertas', 'ultimaSalida'].map(k => ['ajustes', null, k])]); aj.control = aj.vig = aj.obs = aj.obsVistas = aj.trab = aj.alertas = aj.ultimaSalida = undefined; aj.sincronizado = 0; aj.sigo = aj.nube = aj.listas = aj.leidas = aj.porEnviar = undefined; q = ''; cerrarHoja(); pintar();
+  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube'], ['ajustes', null, 'listas'], ['ajustes', null, 'leidas'], ['ajustes', null, 'porEnviar'], ...['control', 'vig', 'obs', 'obsVistas', 'trab', 'alertas', 'ultimaSalida', 'mina', 'ultimaMina'].map(k => ['ajustes', null, k])]); aj.mina = aj.ultimaMina = aj.control = aj.vig = aj.obs = aj.obsVistas = aj.trab = aj.alertas = aj.ultimaSalida = undefined; aj.sincronizado = 0; aj.sigo = aj.nube = aj.listas = aj.leidas = aj.porEnviar = undefined; q = ''; cerrarHoja(); pintar();
 }
-function hojaSalir() { const p = puedeEditar() ? porPublicar().n : 0; abrirHoja(el('h2', {}, 'Cerrar sesión'), el('p', {}, 'Se borran de este teléfono los documentos descargados. Para verlos de nuevo tendrás que entrar con internet.'), p > 0 && el('p.mal', {}, `Tienes ${p} cambio${p > 1 ? 's' : ''} sin publicar.`), sinEnviar() > 0 && el('p.mal', {}, 'Tienes documentos de terreno sin enviar. Envíalos antes de cerrar sesión.'), el('div.pila', {}, el('button.btn.mal', {onclick: salir}, 'Cerrar sesión'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); }
+function hojaSalir() { const p = puedeEditar() ? porPublicar().n : 0; abrirHoja(el('h2', {}, 'Cerrar sesión'), el('p', {}, 'Se borran de este teléfono los documentos descargados. Para verlos de nuevo tendrás que entrar con internet.'), p > 0 && el('p.mal', {}, `Tienes ${p} cambio${p > 1 ? 's' : ''} sin publicar.`), sinEnviar() > 0 && el('p.mal', {}, 'Tienes documentos de terreno sin enviar. Envíalos antes de cerrar sesión.'), colaMina().length > 0 && el('p.mal', {}, 'Tienes marcas de entrada o salida de mina sin enviar. Conéctate a internet antes de cerrar sesión.'), el('div.pila', {}, el('button.btn.mal', {onclick: salir}, 'Cerrar sesión'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); }
 function hojaMiClave(primera) {
   const x = el('input', {type: 'password', autocomplete: 'new-password'}), y = el('input', {type: 'password', autocomplete: 'new-password'}), m = el('p.mal', {role: 'alert'}), b = el('button.btn.pri', {type: 'submit'}, 'Guardar contraseña');
   abrirHoja(el('h2', {}, primera ? 'Crea tu propia contraseña' : 'Cambiar contraseña'), primera && el('p.sec', {}, 'Reemplaza la que te entregaron.'), el('form', {onsubmit: async e => { e.preventDefault();
@@ -1215,7 +1215,7 @@ async function vPersonas() {
 }
 
 /* ---------- listas compartidas: contactos y documentos de terreno ---------- */
-const CFG_BASE = {contactos: [], formatos: [{id: 'aro', nombre: 'ARO', obligatorio: true}, {id: 'manos', nombre: 'Check list de manos', obligatorio: true, persona: true}, {id: 'fatiga', nombre: 'Fatiga y somnolencia', obligatorio: true}]};
+const CFG_BASE = {minas: [{id: 'cn', nombre: 'Candelaria Norte', une: 'candelaria', nota: 'Internet en portal y barrio cívico', sectores: ['Barrio cívico']}, {id: 'cs', nombre: 'Candelaria Sur', une: 'candelaria', nota: 'Internet en portal y barrio cívico', sectores: ['Barrio cívico']}, {id: 'ms', nombre: 'Mina Santos', nota: 'Internet solo en el portal', sectores: []}], contactos: [], formatos: [{id: 'aro', nombre: 'ARO', obligatorio: true}, {id: 'manos', nombre: 'Check list de manos', obligatorio: true, persona: true}, {id: 'fatiga', nombre: 'Fatiga y somnolencia', obligatorio: true}]};
 const cfg = k => aj.cfg?.[k]?.valor || CFG_BASE[k];
 const porPersona = f => f.persona ?? /\bmanos\b/i.test(f.nombre); // uno por cada persona que baja; los demás son uno por equipo
 const guardarCfg = (k, valor) => ajustar('cfg', {...aj.cfg, [k]: {...aj.cfg?.[k], valor, pend: !!CON}});
@@ -1228,7 +1228,7 @@ async function sincronizarTerreno() { // contactos, listas, lecturas y registros
   try {
     const c = {...aj.cfg}; let cambio = false;
     for (const f of await pedir('/rest/v1/config?select=*')) if (!c[f.id]?.pend && c[f.id]?.mod !== f.mod && Array.isArray(f.valor)) { c[f.id] = {valor: f.valor, mod: f.mod}; cambio = true; }
-    if (cambio) { await ajustar('cfg', c); if (['', 'contactos', 'terreno'].includes(ruta()[0]) && !hoja.open && !q) quieto(); }
+    if (cambio) { await ajustar('cfg', c); if (['', 'contactos', 'terreno', 'mina'].includes(ruta()[0]) && !hoja.open && !q) quieto(); }
     for (const x of [...(aj.porEnviar || [])]) { await pedir('/rest/v1/lecturas', {metodo: 'POST', json: x, cab: {Prefer: 'resolution=ignore-duplicates,return=minimal'}}).catch(e => { if (sinRed(e) || faltaTabla(e)) throw e; console.warn(e); }); await ajustar('porEnviar', aj.porEnviar.filter(y => y !== x)); }
     const mias = await pedir(`/rest/v1/lecturas?select=doc,hash&usuario=eq.${ses.id}`); await ajustar('leidas', [...new Set([...mias.map(x => x.doc + ':' + x.hash), ...(aj.porEnviar || []).map(x => x.doc + ':' + x.hash)])]);
     sinTablas = false; const n = await enviarSalidas(); if (n) { avisar(`Documentos de terreno enviados: ${n}`); if (['', 'terreno', 'salida'].includes(ruta()[0]) && !hoja.open && !q) quieto(); }
@@ -1309,7 +1309,7 @@ function anillo(k, t) { const NS = 'http://www.w3.org/2000/svg', s = document.cr
 const filaSalida = s => el('li', {}, el('a', {href: '#salida/' + s.id}, anillo(s.docs.filter(d => d.pags.length || d.subido).length, s.docs.length), el('span', {}, el('span.tit', {}, s.lugar || area(s.area)?.nombre || s.areaNombre), el('span.datos', {}, el('span', {}, fecha(s.fecha)), s.turno && el('span', {}, 'Turno ' + s.turno), el('span', {}, area(s.area)?.nombre || s.areaNombre), CON && conPaginas(s).some(d => !d.subido) && el('span.nov', {}, 'Sin enviar')))));
 function vTerreno() {
   const l = [...salidas].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado - a.creado);
-  vista.append(el('div.banda', {}, el('div.cab', {style: {'margin-left': 0}}, el('h1', {}, 'Terreno'))), el('button.btn.pri.todo', {onclick: hojaSalida}, ico('camara'), 'Nueva salida a terreno'),
+  vista.append(el('div.banda', {}, el('div.cab', {style: {'margin-left': 0}}, el('h1', {}, 'Terreno'))), tarjetaMina(), el('button.btn.pri.todo' + (conMina() ? '.trasmina' : ''), {onclick: hojaSalida}, ico('camara'), 'Nueva salida a terreno'),
     CON && sinTablas && el('p.mal', {style: {'margin-top': '14px'}}, 'Las fotos se guardan en el teléfono, pero todavía no se pueden enviar: falta actualizar la base de datos (supabase_v1.5.sql).'),
     CON && supervisa() && el('a.linea', {href: '#registros'}, 'Registros de todo el equipo', ico('sigue')), el('h2', {}, 'Mis salidas'), l.length ? el('ul.docs', {}, l.map(filaSalida)) : el('p.sec', {}, 'Aquí quedan las salidas que registres desde este teléfono.'));
   if (ruta()[1] === 'nueva') { anotarPaso([...pila.slice(0, -1), 'terreno']); previa = pedida = location.hash; setTimeout(() => !hoja.open && hojaSalida(), 350); }
@@ -1341,6 +1341,7 @@ function vSalida(id) {
   vista.append(el('div.banda', {style: tono(area(s.area))}, cabecera(s.lugar || area(s.area)?.nombre || s.areaNombre, boton('mas', 'Opciones de la salida', () => abrirHoja(el('h2', {}, 'Opciones de la salida'), el('div.pila', {}, !enviado && el('button.btn', {onclick: () => hojaSalida(s)}, 'Editar datos'), el('button.btn.mal', {onclick: async () => { for (const d of s.docs) for (const p of d.pags) await escribir([['fotos', null, p.id]]); salidas = salidas.filter(x => x !== s); await escribir([['salidas', null, s.id]]); cerrarHoja(); volver(); avisar('Salida eliminada de este teléfono'); }}, enviado ? 'Quitar de este teléfono' : 'Eliminar salida'), pend.length > 0 && CON && el('p.sec', {}, 'Tiene documentos sin enviar: si la eliminas se pierden.'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))))),
       el('p', {}, `${fecha(s.fecha)}, turno ${s.turno}. ${area(s.area)?.nombre || s.areaNombre}`), s.personas && el('p', {}, s.personas)),
     s.fecha >= hoy() && vencidosEn(s.gente, s.fecha).length > 0 && cajaVencidos(vencidosEn(s.gente, s.fecha)),
+    conMina() && s.fecha >= enDias(hoy(), -1) && !dentroMina().some(x => (s.gente || []).some(g => g.id === x.clave)) && el('button.linea.entrar', {onclick: () => hojaEntrar(s)}, el('span', {}, 'Marcar entrada a mina'), ico('mina')),
     el('ul.papeles', {}, s.docs.map((d, i) => [d.persona && d.base !== s.docs[i - 1]?.base && el('li.titulo', {}, el('b', {}, d.base), el('span.sec', {}, (([k, t]) => `${k} de ${t} listos`)([s.docs.filter(x => x.base === d.base && (x.pags.length || x.subido)).length, s.docs.filter(x => x.base === d.base).length]))), el('li' + (d.persona ? '.suyo' : '') + (d.pags.length || d.subido ? '.ok' : ''), {}, el('button', {onclick: () => d.pags.length || d.subido ? hojaPapel(s, d) : fotografiar(s, d)}, d.pags[0]?.mini ? el('img', {src: d.pags[0].mini, alt: ''}) : el('span.hueco', {}, ico(d.subido ? 'listo' : 'camara')), el('span', {}, el('b', {}, d.persona || d.formato), el('span.sec', {}, d.subido ? `Enviado, ${d.n || d.pags.length} página${(d.n || d.pags.length) > 1 ? 's' : ''}` : d.pags.length ? `${d.pags.length} página${d.pags.length > 1 ? 's' : ''}` : d.obligatorio ? 'Toca para fotografiar' : 'Opcional')), ico(d.pags.length || d.subido ? 'listo' : 'sigue')))])),
     el('button.btn.todo.sumar', {onclick: () => hojaSumar(s)}, 'Agregar personas'), el('button.btn.todo', {onclick: () => { const n = el('input', {type: 'text', placeholder: 'Permiso de trabajo, charla…', autocomplete: 'off'}); abrirHoja(el('h2', {}, 'Otro documento'), el('label.c', {}, 'Nombre', n), el('div.pila', {}, el('button.btn.pri', {onclick: async () => { if (!n.value.trim()) return n.focus(); const d = {id: uid(), formato: n.value.trim(), obligatorio: false, pags: []}; s.docs.push(d); await guardarSalida(s); cerrarHoja(); quieto(); hojaPapel(s, d); }}, 'Agregar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); n.focus(); }}, 'Agregar otro documento'),
     pend.length > 0 && CON && el('button.btn.pri.todo.enviar', {onclick: () => enviar(s)}, `Enviar ${pend.length} documento${pend.length > 1 ? 's' : ''}`), s.enviar && pend.length > 0 && el('p.sec', {style: {'margin-top': '10px'}}, 'Se enviarán solos al tener internet.'));
@@ -1478,7 +1479,7 @@ function vControl() {
   const f = (h, i, t, s, n) => el('li', {}, el('a.modulo', {href: h}, el('span.mi', {}, ico(i)), el('span', {}, el('b', {}, t), el('span.sec', {}, s)), n > 0 && el('span.cuenta', {}, String(n)), ico('sigue')));
   vista.append(el('div.banda', {}, cabecera('Control documental')), sin16 && el('p.mal', {}, 'Falta ejecutar supabase_v1.6.sql en Supabase para usar estos controles.'),
     el('ul.modulos', {}, controla() && f('#aprobar', 'listo', 'Aprobaciones', c.aprobacion ? 'Documentos de Worldfine en revisión' : 'Se activan al nombrar a alguien que aprueba', c.porAprobar), f('#maestro', 't_informes', 'Listado maestro', 'Vigentes, por vencer y vencidos'), controla() && f('#observaciones', 't_emergencia', 'Observaciones', 'Problemas reportados desde terreno', c.observaciones), f('#vigencias', 't_seguridad', 'Vigencias', 'Licencias, cursos, exámenes e instrumentos', v),
-      veTodos() && f('#trabajadores', 't_checklist', 'Trabajadores', 'Lista por área para marcar quiénes bajan'), supervisa() && f('#registros', 'camara', 'Cumplimiento de terreno', 'Salidas completas y lo que más falta'), (esAdmin() || puedeEditar()) && f('#auditoria', 't_manuales', 'Carpeta para auditoría', 'Todo un período en un ZIP con índice'), controla() && f('#bitacora', 't_procedimientos', 'Bitácora', 'Quién hizo qué y cuándo')));
+      veTodos() && conMina() && f('#mina', 'mina', 'Personal en mina', 'Quién está dentro y registro de entradas', dentroMina().length), veTodos() && f('#trabajadores', 't_checklist', 'Trabajadores', 'Lista por área para marcar quiénes bajan'), supervisa() && f('#registros', 'camara', 'Cumplimiento de terreno', 'Salidas completas y lo que más falta'), (esAdmin() || puedeEditar()) && f('#auditoria', 't_manuales', 'Carpeta para auditoría', 'Todo un período en un ZIP con índice'), controla() && f('#bitacora', 't_procedimientos', 'Bitácora', 'Quién hizo qué y cuándo')));
 }
 
 /* aprobaciones */
@@ -1692,6 +1693,161 @@ async function importarTrab(f) {
   abrirHoja(el('h2', {}, 'Revisa antes de cargar'), el('p', {}, `${nuevos} nuevo${nuevos === 1 ? '' : 's'} y ${filas.length - nuevos} que se actualiza${filas.length - nuevos === 1 ? '' : 'n'}.`), el('ul.res', {}, [...new Set([...areas.map(a => a.id), 'jefatura'])].map(a => [a, filas.filter(x => x.area === a).length]).filter(x => x[1]).map(([a, n]) => el('li', {}, `${nombreLargo(a)}: ${n}`))), dudas.map(d => el('label.c', {}, d.trim() ? `«${d.split('\n').filter(Boolean).join(' / ')}» no está en la app. ¿Dónde va?` : 'Filas sin área: ¿dónde van?', el1.get(d))), mal.length > 0 && [el('h3', {}, `No se cargarán (${mal.length})`), el('ul.res', {}, mal.slice(0, 40).map(t => el('li', {}, t)))], filas.some(x => !x.rut) && el('p.sec', {}, `${filas.filter(x => !x.rut).length} sin RUT: se cargan igual.`), filas.some(x => x.y && !x.y.activo) && el('p.sec', {}, `${filas.filter(x => x.y && !x.y.activo).length} dados de baja: siguen de baja hasta que los reactives.`), er, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
 
+/* ---------- personal en mina ---------- */
+// Sin GPS bajo tierra: cada persona (o quien va a cargo) marca entrada, sector y salida. Las marcas sin señal esperan en el teléfono.
+let sin24 = false, enviandoMina = null, verSalidos = false;
+const minas = () => { const l = cfg('minas').filter(m => m && m.id && m.nombre); return l.length ? l : CFG_BASE.minas; }, laMina = id => minas().find(m => m.id === id) || {id, nombre: 'Otra mina', sectores: []};
+const unidas = (a, b) => a === b || !!(laMina(a).une && laMina(a).une === laMina(b).une);
+const conMina = () => !!CON && !sin24 && !!aj.mina; // falso si falta la actualización 2.4 en Supabase
+const colaMina = () => (aj.minaCola || []).filter(m => m.por === ses?.id);
+function estadoMina() { // lo último que se sabe de cada persona, con lo marcado en este teléfono que falta enviar
+  const m = new Map((aj.mina?.l || []).map(x => [x.clave, {...x}]));
+  for (const c of colaMina()) { const a = m.get(c.clave), dentro = a && a.tipo !== 'sale'; m.set(c.clave, {...a, clave: c.clave, persona: c.persona, nombre: c.nombre, area: a?.area || c.area, tipo: c.tipo, mina: c.mina, sector: c.sector, regreso: c.regreso, hora: c.hora, entro: dentro ? a.entro : c.tipo === 'sale' ? a?.entro : c.hora, mio: dentro ? a.mio : true, por_nombre: miNombre(), falta: true}); }
+  return [...m.values()].sort(porNombre);
+}
+const dentroMina = () => estadoMina().filter(x => x.tipo !== 'sale');
+const horaDe = t => { const d = new Date(t), h = d.toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit', hour12: false}), dia = diaDe(t); return dia === hoy() ? h : dia === enDias(hoy(), -1) ? `ayer ${h}` : dia === enDias(hoy(), 1) ? `mañana ${h}` : `${fecha(dia).slice(0, 5)} ${h}`; };
+const durar = ms => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} días`; };
+function plazo(x) { if (!x.regreso) return ['', 'Sin hora de salida']; const f = Date.parse(x.regreso) - Date.now(); return f < 0 ? ['roja', `Atrasado ${durar(-f)}`] : f <= 18e5 ? ['ambar', `Sale en ${durar(f)}`] : ['', 'En plazo']; }
+const peor = l => l.some(x => plazo(x)[0] === 'roja') ? 'roja' : l.some(x => plazo(x)[0] === 'ambar') ? 'ambar' : '';
+const personas = n => `${n} persona${n === 1 ? '' : 's'}`, nombresDe = l => { const n = l.map(x => x.nombre); return n.length > 3 ? `${n.slice(0, 2).join(', ')} y ${n.length - 2} más` : n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n.at(-1)}` : n[0] || ''; };
+const pideHora = (valor, extra) => el('input', {type: 'time', value: valor, required: true, ...extra});
+const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+function proxima(v) { const d = new Date(), [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); return d; } // la próxima vez que el reloj marque esa hora
+function pasada(v) { const d = new Date(), [h, m] = v.split(':').map(Number); if (v === hhmm(d)) return d; d.setHours(h, m, 0, 0); if (d > new Date()) d.setDate(d.getDate() - 1); return d; }
+
+async function marcarMina(l) { // guarda primero en el teléfono y después intenta enviar
+  await ajustar('minaCola', [...(aj.minaCola || []), ...l.map(x => ({id: uid(), por: ses.id, hora: new Date().toISOString(), regreso: null, sector: '', ...x}))]);
+  navigator.storage?.persist?.(); quieto(); const malas = await enviarMina().catch(e => { if (!sinRed(e)) console.warn(e); return 0; });
+  const faltan = colaMina().length; if (faltan) avisar('Guardado en el teléfono. Todavía no se ha enviado.', null, null, 6000);
+  return !faltan && !malas;
+}
+function enviarMina() { return enviandoMina ??= (async () => {
+  let nm = 0; try {
+    for (let v = 0; v < 5; v++) {
+      const l = colaMina().slice(0, 200); if (!l.length) break; if (!navigator.onLine) throw new TypeError('Sin internet');
+      const r = await pedir('/rest/v1/rpc/mina_marcar', {metodo: 'POST', json: {p_marcas: l.map(({por, area, ...m}) => m), p_ahora: new Date().toISOString()}}), van = new Set(l.map(m => m.id)), malas = r.filter(x => x.motivo && x.motivo !== 'Ya figuraba fuera');
+      await traerMina(true); await ajustar('minaCola', aj.minaCola.filter(m => !van.has(m.id)));
+      nm += malas.length; if (malas.length) avisar(`No se registró a ${nombresDe(malas.map(x => l.find(m => m.id === x.marca)))}: ${malas[0].motivo.toLowerCase()}`, null, null, 9000);
+    }
+    sin24 = false;
+  } catch (e) { if (faltaTabla(e)) sin24 = true; else throw e; } finally { repintarMina(); } return nm;
+})().finally(() => { enviandoMina = null; }); }
+async function traerMina(callado) {
+  try { const l = await pedir('/rest/v1/rpc/mina_estado', {metodo: 'POST', json: {}}); sin24 = false; await ajustar('mina', {l, t: Date.now()}); } catch (e) { if (faltaTabla(e)) sin24 = true; else throw e; }
+  if (!callado) repintarMina();
+}
+const repintarMina = () => { if (['', 'mina', 'terreno'].includes(ruta()[0]) && !hoja.open && !q && !(CON && sinAcceso())) quieto(); };
+const sincronizarMina = async () => { await enviarMina(); await traerMina(); };
+const alDiaMina = () => navigator.onLine && !document.hidden && ses?.perfil?.activo && !claveObligada();
+
+/* en el inicio y en Terreno */
+function tarjetaMina() {
+  if (!conMina()) return null; const d = dentroMina(), mios = d.filter(x => x.mio), c = peor(d), n = d.filter(x => plazo(x)[0] === 'roja').length;
+  const linea = el('a.linea' + (c === 'roja' ? '.mal' : ''), {href: '#mina'}, el('span', {}, n ? `En mina: ${personas(d.length)}, ${n} atrasada${n > 1 ? 's' : ''}` : d.length ? `En mina: ${personas(d.length)}` : 'Personal en mina'), ico('sigue'));
+  if (mios.length) {
+    const mn = [...new Set(mios.map(x => laMina(x.mina).nombre))], [c, t] = plazo(mios.find(x => plazo(x)[0] === peor(mios)) || mios[0]), r = mios.map(x => x.regreso).filter(Boolean).sort()[0];
+    return [el('div.enmina' + (c ? '.' + c : ''), {}, el('a', {href: '#mina'}, ico('mina'), el('span', {}, el('b', {}, `En ${mn.join(' y ')}`), el('span', {}, nombresDe(mios)), el('span', {}, `Desde ${horaDe(mios.map(x => x.entro).sort()[0])}${r ? `. Salida estimada ${horaDe(r)}` : ''}`)), c && el('span.luz.' + c, {}, t)),
+      lineaEnvio(mios), el('div.dosb', {}, el('button.btn', {onclick: () => hojaMover(mios)}, 'Cambiar sector'), el('button.btn.pri', {onclick: () => hojaSacar(mios)}, 'Marcar salida'))), d.length > mios.length && linea];
+  }
+  return linea;
+}
+const lineaEnvio = l => l.some(x => x.falta) ? el('p.envio.falta', {role: 'status'}, el('b', {}, 'Sin enviar. '), 'Jefatura todavía no ve este cambio. Abre la app donde haya internet.') : colaMina().length ? null : el('p.envio', {}, ico('listo'), 'Enviado: jefatura ya lo ve.');
+
+/* tablero */
+function vMina() {
+  if (!CON) return ir('', true);
+  const d = dentroMina(), fuera = estadoMina().filter(x => x.tipo === 'sale').sort((a, b) => b.hora.localeCompare(a.hora)), t = aj.mina?.t, mios = d.filter(x => x.mio), cola = colaMina();
+  vista.append(el('div.banda', {}, cabecera('Personal en mina', boton('gira', 'Actualizar', async () => { try { await sincronizarMina(); avisar('Actualizado'); } catch (e) { avisar(sinRed(e) ? 'Sin internet. Ves lo último que se descargó.' : 'No se pudo actualizar'); } })), el('p', {}, t ? `Actualizado ${cuando(t)}` : 'Sin datos todavía')));
+  if (sin24) return vista.append(el('p.mal', {}, 'Falta ejecutar supabase_v2.4.sql en Supabase para usar esta pantalla.'));
+  if (!aj.mina) return vista.append(el('p', {}, 'Abre esta pantalla con internet la primera vez. Después funciona también sin señal.'));
+  if (t && Date.now() - t > 6e5 && d.length) vista.append(el('p.vencidos', {}, `Estos datos tienen ${durar(Date.now() - t)}. Conéctate a internet para ver los cambios.`));
+  if (cola.length) vista.append(el('p.envio.falta', {role: 'status'}, el('b', {}, `${cola.length} marca${cola.length > 1 ? 's' : ''} sin enviar. `), 'Jefatura todavía no la' + (cola.length > 1 ? 's' : '') + ' ve. Abre la app donde haya internet.'));
+  const roj = d.filter(x => plazo(x)[0] === 'roja').length;
+  vista.append(el('p.total', {}, el('b', {}, String(d.length)), el('span', {}, d.length === 1 ? 'persona dentro' : 'personas dentro', roj > 0 && el('span.luz.roja', {}, `${roj} atrasada${roj > 1 ? 's' : ''}`))),
+    el('div.dosb.acciones', {}, mios.length > 0 && el('button.btn', {onclick: () => hojaSacar(mios)}, 'Marcar salida'), el('button.btn.pri', {onclick: () => hojaEntrar()}, 'Marcar entrada')), mapaMinas(d));
+  const fila = x => { const [c, tx] = plazo(x); return el('li', {}, el('button', {onclick: () => hojaPersona(x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, [x.sector || 'Sin sector', `desde ${horaDe(x.entro)}`, x.regreso && `sale ${horaDe(x.regreso)}`].filter(Boolean).join(', ')), x.falta && el('span.sec.vencido', {}, 'Sin enviar')), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, tx))); };
+  const orden = x => ({roja: 0, ambar: 1})[plazo(x)[0]] ?? 2, ids = [...new Set([...minas().map(m => m.id), ...d.map(x => x.mina)])];
+  for (const id of ids) { const l = d.filter(x => x.mina === id).sort((a, b) => orden(a) - orden(b) || porNombre(a, b)); if (l.length) vista.append(el('h2', {}, `${laMina(id).nombre} (${l.length})`), el('ul.adentro', {}, l.map(fila))); }
+  if (fuera.length) vista.append(el('details.salieron', {open: verSalidos, ontoggle: e => { verSalidos = e.target.open; }}, el('summary', {}, `Salieron hace poco (${fuera.length})`), el('ul.adentro', {}, fuera.map(x => el('li', {}, el('div', {}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, `${laMina(x.mina).nombre}, salió ${horaDe(x.hora)}${x.por_nombre && x.por_nombre !== x.nombre ? `. Marcó ${x.por_nombre}` : ''}`)), x.falta && el('span.sec.vencido', {}, 'Sin enviar')))))));
+  if (veTodos()) vista.append(el('a.linea', {href: '#ingresos'}, 'Registro de entradas y salidas', ico('sigue')));
+  if (puedeEditar()) vista.append(el('button.linea', {onclick: hojaMinas}, 'Editar minas y sectores', ico('sigue')), lineaSinc('botones'));
+  vista.append(el('p.sec.chico', {style: {'margin-top': '18px'}}, 'Muestra la última marca de cada persona, no su posición en vivo. Es un apoyo interno y no reemplaza el control de ingreso de la mina.'));
+}
+function mapaMinas(d) { // esquema: superficie arriba, portal y sectores hacia abajo
+  const grupos = []; for (const m of [...minas(), ...[...new Set(d.map(x => x.mina))].filter(id => !minas().some(m => m.id === id)).map(laMina)]) { const g = m.une && grupos.find(g => g[0].une === m.une); g ? g.push(m) : grupos.push([m]); }
+  return el('div.mapa', {role: 'group', 'aria-label': 'Esquema de las minas'}, grupos.map(g => el('div.macizo' + (g.length > 1 ? '.unidas' : ''), {style: {'--k': g.length}}, g.map(m => {
+    const l = d.filter(x => x.mina === m.id), otros = [...new Map(l.filter(x => x.sector && !m.sectores.some(s => norm(s) === norm(x.sector))).map(x => [norm(x.sector), x.sector])).values()].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})), sin = l.filter(x => !x.sector);
+    const nodo = (t, q1) => el('li', {}, el('button' + (q1.length ? '.' + (peor(q1) || 'bien') : ''), {disabled: !q1.length, 'aria-label': `${t}: ${personas(q1.length)}`, onclick: () => abrirHoja(el('h2', {}, t), el('p', {}, m.nombre), el('ul.adentro', {}, q1.map(x => { const [c, tx] = plazo(x); return el('li', {}, el('button', {onclick: () => hojaPersona(x)}, el('span', {}, el('b', {}, x.nombre), el('span.sec', {}, `desde ${horaDe(x.entro)}`)), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, tx))); })), el('div.pila', {}, el('button.btn', {onclick: cerrarHoja}, 'Cerrar')))}, el('i', {}, q1.length ? String(q1.length) : ''), el('span', {}, t)));
+    return el('section', {}, el('div.boca', {}, ico('mina'), el('b', {}, m.nombre), m.nota && el('span', {}, m.nota)), el('ol', {}, [...m.sectores, ...otros].map(s => nodo(s, l.filter(x => norm(x.sector) === norm(s)))), (sin.length > 0 || !(m.sectores.length + otros.length)) && nodo('Sin indicar sector', sin)));
+  }), g.length > 1 && el('p.galeria', {}, 'Conectadas bajo tierra'))));
+}
+
+/* marcar */
+function elegirMina(v, permitidas) { // mina y sector
+  let id = v.mina; const s = el('input', {type: 'text', value: v.sector || '', placeholder: 'Nivel 240, XC-12', autocomplete: 'off', maxlength: 60, oninput: () => chips()}), ch = el('div.fila.sugeridos', {}), op = el('div.fila', {role: 'group', 'aria-label': 'Mina'}), l = minas().filter(m => !permitidas || permitidas(m.id));
+  const chips = () => ch.replaceChildren(...[...new Set([...laMina(id).sectores, ...(aj.minaSectores?.[id] || [])])].slice(0, 14).map(x => el('button.chip', {type: 'button', 'aria-pressed': String(norm(x) === norm(s.value.trim())), onclick: () => { s.value = x; chips(); }}, x)));
+  const pinta = () => { op.replaceChildren(...l.map(m => el('button.chip', {type: 'button', 'aria-pressed': String(m.id === id), onclick: () => { if (id !== m.id) s.value = ''; id = m.id; pinta(); }}, m.nombre))); chips(); };
+  pinta(); return {nodo: el('div', {}, el('p.rotulo', {}, 'Mina'), op, el('label.c', {}, 'Sector o labor', s), ch), valor: () => ({mina: id, sector: s.value.trim()})};
+}
+const recordarSector = v => { const l = v.sector && !laMina(v.mina).sectores.some(s => norm(s) === norm(v.sector)) ? [v.sector, ...(aj.minaSectores?.[v.mina] || []).filter(s => norm(s) !== norm(v.sector))].slice(0, 6) : null; if (l) return ajustar('minaSectores', {...aj.minaSectores, [v.mina]: l}); };
+const claveMina = (g, ar) => g.id || `x:${ar}:${norm(g.nombre)}`;
+function hojaEntrar(s) { // s: salida a terreno, si viene de una
+  const u = aj.ultimaMina || {}, yo = trabajadores().find(t => t.id === ses?.perfil?.trabajador), v = s ? {id: s.id, gente: s.gente || [], otros: s.otros ?? (s.gente ? '' : s.personas)} : {gente: yo ? [{id: yo.id, nombre: yo.nombre}] : [], otros: ''};
+  const m = el('p.mal', {role: 'alert'}), mi = elegirMina({mina: minas().some(x => x.id === u.mina) ? u.mina : '', sector: s?.lugar || ''}), h = pideHora(u.regreso || '', {oninput: () => dice()}), cu = el('span.sec', {}), eq = elegirGente(v, () => s?.area || miArea(), hoy, {titulo: 'Quiénes entran', alCambiar: () => cv.limpia()}), b = el('button.btn.pri', {onclick: () => entrar()}, 'Entran ahora'), cv = confirmarVencidos(eq, hoy, b, 'Entran de todas formas');
+  const dice = () => { cu.textContent = h.value ? `Salida: ${horaDe(proxima(h.value))}, en ${durar(proxima(h.value) - Date.now())}` : ''; }; dice();
+  const entrar = async () => {
+    const q1 = eq.valor(), w = mi.valor(), ar = miArea(), sueltos = personasDe(q1.otros).map(n => ({nombre: n.replace(/\s+/g, ' ')})), gente = [...q1.gente, ...sueltos.map(o => { const t = trabajadores().find(t => t.activo && norm(t.nombre) === norm(o.nombre)); return t ? {id: t.id, nombre: t.nombre} : o; })].filter((g, i, l) => l.findIndex(x => claveMina(x, ar) === claveMina(g, ar)) === i);
+    if (!w.mina) { m.textContent = 'Elige la mina.'; return; } if (!gente.length) { m.textContent = 'Marca quiénes entran.'; return; } if (gente.some(g => g.nombre.length < 3)) { m.textContent = 'Escribe el nombre completo de las otras personas.'; return; } if (!h.value) { m.textContent = 'Pon la hora estimada de salida.'; return; } m.textContent = ''; if (!cv.sigue()) return; b.disabled = true;
+    const ya = new Map(dentroMina().map(x => [x.clave, x])), regreso = proxima(h.value).toISOString(); await ajustar('ultimaMina', {mina: w.mina, regreso: h.value}); await recordarSector(w); cerrarHoja();
+    const ok = await marcarMina(gente.map(g => { const k = claveMina(g, ar), a = ya.get(k); return {tipo: a && unidas(a.mina, w.mina) && Date.now() - Date.parse(a.entro) < 576e5 ? 'mueve' : 'entra', clave: k, persona: g.id || null, nombre: g.nombre, area: trabajadores().find(t => t.id === g.id)?.area || ar, ...w, regreso}; }));
+    if (ok) avisar(`${personas(gente.length)} en ${laMina(w.mina).nombre}. Jefatura ya lo ve.`);
+  };
+  abrirHoja(el('h2', {}, 'Entrada a mina'), el('p.sec', {}, 'Márcala en el portal, donde hay internet, antes de entrar.'), mi.nodo, el('label.c', {}, 'Hora estimada de salida', h), cu, eq.nodo, m, cv.zona, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+function elegirDentro(l) { const ck = l.map(x => el('input', {type: 'checkbox', checked: true})); return {nodo: l.length > 1 && el('div.gente', {role: 'group', 'aria-label': 'Personas'}, l.map((x, i) => el('label', {}, ck[i], el('span', {}, x.nombre, el('span.sec', {}, [laMina(x.mina).nombre, x.sector].filter(Boolean).join(', ')))))), valor: () => l.filter((_, i) => ck[i].checked)}; }
+const marcaDe_ = x => ({clave: x.clave, persona: x.persona, nombre: x.nombre, area: x.area});
+function hojaSacar(l) {
+  const e = elegirDentro(l), m = el('p.mal', {role: 'alert'}), h = pideHora(hhmm(new Date())), h0 = h.value, une = minas().filter(x => l.every(p => unidas(p.mina, x.id))); let por = l.every(x => x.mina === l[0].mina) ? l[0].mina : '';
+  const op = el('div.fila', {role: 'group', 'aria-label': 'Portal de salida'}), pinta = () => op.replaceChildren(...une.map(x => el('button.chip', {type: 'button', 'aria-pressed': String(x.id === por), onclick: () => { por = x.id; pinta(); }}, x.nombre))); pinta();
+  const b = el('button.btn.pri', {onclick: async () => {
+    const q1 = e.valor(); if (!q1.length) { m.textContent = 'Marca quiénes salieron.'; return; } if (une.length > 1 && !por) { m.textContent = 'Elige el portal de salida.'; return; } if (!h.value) { m.textContent = 'Pon la hora de salida.'; return; }
+    const t = h.value === h0 ? new Date() : pasada(h.value), antes = h.value !== h0 && q1.find(x => Date.parse(x.hora) >= +t); if (antes) { m.textContent = `La última marca de ${antes.nombre} es de ${horaDe(antes.hora)}. La salida debe ser posterior.`; return; } b.disabled = true; cerrarHoja();
+    if (await marcarMina(q1.map(x => ({...marcaDe_(x), tipo: 'sale', mina: une.length > 1 ? por : x.mina, sector: '', hora: t.toISOString()})))) avisar(q1.length > 1 ? `Salieron ${personas(q1.length)}` : `Salió ${q1[0].nombre}`); }}, 'Confirmar salida');
+  abrirHoja(el('h2', {}, 'Salida de mina'), el('p', {}, l.length > 1 ? 'Deja marcados solo a quienes ya están afuera.' : `Confirma que ${l[0].nombre} ya está afuera.`), e.nodo, une.length > 1 && [el('p.rotulo', {}, 'Portal de salida'), op], el('label.c', {}, 'Hora de salida', h), m, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+function hojaMover(l) {
+  const e = elegirDentro(l), una = l.every(x => x.mina === l[0].mina), mi = elegirMina({mina: una ? l[0].mina : '', sector: una && l.every(x => x.sector === l[0].sector) ? l[0].sector : ''}, id => l.every(x => unidas(x.mina, id))), m = el('p.mal', {role: 'alert'}), r0 = l.map(x => x.regreso).filter(Boolean).sort()[0], h = pideHora(r0 ? hhmm(new Date(r0)) : ''), h0 = h.value;
+  const b = el('button.btn.pri', {onclick: async () => { const q1 = e.valor(), w = mi.valor(); if (!q1.length) { m.textContent = 'Marca al menos a una persona.'; return; } if (!w.mina) { m.textContent = 'Elige la mina.'; return; } b.disabled = true; await recordarSector(w); cerrarHoja();
+    if (await marcarMina(q1.map(x => ({...marcaDe_(x), tipo: 'mueve', ...w, regreso: h.value && h.value !== h0 ? proxima(h.value).toISOString() : x.regreso})))) avisar('Actualizado. Jefatura ya lo ve.'); }}, 'Guardar');
+  abrirHoja(el('h2', {}, 'Cambiar sector u hora'), e.nodo, mi.nodo, el('label.c', {}, 'Hora estimada de salida', h), m, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+function hojaPersona(x) {
+  const [c, t] = plazo(x), dd = (a, b) => b && [el('dt', {}, a), el('dd', {}, b)];
+  abrirHoja(el('h2', {}, x.nombre), el('span.luz' + (c ? '.' + c : x.regreso ? '' : '.gris'), {}, t), el('dl.ficha', {}, dd('Dónde', [laMina(x.mina).nombre, x.sector].filter(Boolean).join(', ')), dd('Entró', `${horaDe(x.entro)}, hace ${durar(Date.now() - Date.parse(x.entro))}`), dd('Salida estimada', x.regreso && horaDe(x.regreso)), dd('Última marca', `${horaDe(x.hora)}${x.por_nombre ? `, por ${x.por_nombre}` : ''}`), dd('Área', nombreLargo(x.area))),
+    x.falta && el('p.mal', {}, 'Esta marca aún no se envía.'), el('div.pila', {}, el('button.btn.pri', {onclick: () => hojaSacar([x])}, 'Marcar salida'), el('button.btn', {onclick: () => hojaMover([x])}, 'Cambiar sector u hora'), el('button.btn', {onclick: cerrarHoja}, 'Cerrar')));
+}
+function hojaMinas() { // cada sector en una línea, de arriba hacia abajo
+  const l = minas().map(m => ({m, n: el('input', {type: 'text', value: m.nombre, maxlength: 40}), t: el('input', {type: 'text', value: m.nota || '', maxlength: 60, placeholder: 'Dónde hay internet'}), s: el('textarea', {rows: Math.max(3, m.sectores.length + 1), placeholder: 'Un sector por línea'}, m.sectores.join('\n'))}));
+  abrirHoja(el('h2', {}, 'Minas y sectores'), el('p.sec', {}, 'Escribe un sector por línea, en el orden en que se bajan. Aparecen en el esquema y como sugerencias al marcar.'), l.map(x => el('div.unamina', {}, el('label.c', {}, 'Mina', x.n), el('label.c', {}, 'Señal', x.t), el('label.c', {}, 'Sectores', x.s))),
+    el('div.pila', {}, el('button.btn.pri', {onclick: async () => { if (l.some(x => !x.n.value.trim())) return l.find(x => !x.n.value.trim()).n.focus(); await guardarCfg('minas', l.map(x => ({...x.m, nombre: x.n.value.trim(), nota: x.t.value.trim(), sectores: x.s.value.split('\n').map(y => y.trim().slice(0, 60)).filter((y, i, a) => y && a.findIndex(z => norm(z.trim()) === norm(y)) === i).slice(0, 40)}))); cerrarHoja(); quieto(); avisar('Lista guardada. Publícala para que la reciban todos.'); }}, 'Guardar'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
+}
+
+/* registro para jefatura */
+let desdeIng = '', hastaIng = '';
+async function vIngresos() {
+  if (!CON || !veTodos()) return ir('', true); hastaIng ||= hoy(); desdeIng ||= enDias(hoy(), -6);
+  const c = el('div', {}, el('p.sec', {}, 'Cargando…')), cambia = () => { if (d1.value && d2.value && d1.value <= d2.value) { desdeIng = d1.value; hastaIng = d2.value; pintar(); } }, d1 = el('input', {type: 'date', value: desdeIng, max: hoy(), onchange: cambia}), d2 = el('input', {type: 'date', value: hastaIng, max: hoy(), onchange: cambia});
+  vista.append(el('div.banda', {}, cabecera('Entradas y salidas')), el('div.dos', {}, el('label.c', {style: {margin: 0}}, 'Desde', d1), el('label.c', {style: {margin: 0}}, 'Hasta', d2)), c);
+  try {
+    const l = await pedir('/rest/v1/rpc/mina_historial', {metodo: 'POST', json: {p_desde: new Date(desdeIng + 'T00:00:00').toISOString(), p_hasta: new Date(enDias(hastaIng, 1) + 'T00:00:00').toISOString()}}), h = t => new Date(t).toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit', hour12: false}); let dia = '';
+    const cierre = x => x.salio ? `${h(x.entro)} a ${h(x.salio)}${diaDe(x.salio) !== diaDe(x.entro) ? ' del ' + fecha(diaDe(x.salio)).slice(0, 5) : ''}, ${durar(Date.parse(x.salio) - Date.parse(x.entro))}` : x.otra_entrada ? `${h(x.entro)}, sin salida marcada` : `${h(x.entro)}, sigue dentro`;
+    c.replaceChildren(...(l.length ? l.flatMap(x => { const f = diaDe(x.entro), t = f !== dia && el('h2', {}, fecha(dia = f)); return [t, el('div.reg', {}, el('b', {}, x.nombre), el('p.sec.chico', {}, [laMina(x.mina).nombre, x.sectores].filter(Boolean).join(': ')), el('p' + (x.salio ? '' : '.mal'), {}, cierre(x)))]; }).filter(Boolean) : [el('p.sec', {style: {'margin-top': '16px'}}, 'No hay entradas en esas fechas.')]));
+    if (l.length) c.prepend(el('button.btn.todo', {style: {'margin-top': '14px'}, onclick: () => { bajarXlsx([{nombre: 'Entradas y salidas', cols: [['Fecha', 13], ['Nombre', 32], ['Área', 28], ['Mina de entrada', 20], ['Sectores', 34], ['Entró', 9], ['Salida estimada', 16], ['Salió', 17], ['Portal de salida', 20], ['Horas dentro', 13], ['Marcó entrada', 26], ['Marcó salida', 26], ['Observación', 24]], filas: l.map(x => [{f: diaDe(x.entro)}, x.nombre, nombreLargo(x.area) || '', laMina(x.mina).nombre, x.sectores || '', h(x.entro), x.regreso ? momento(x.regreso) : '', x.salio ? momento(x.salio) : '', x.mina_salida ? laMina(x.mina_salida).nombre : '', x.salio ? Math.round((Date.parse(x.salio) - Date.parse(x.entro)) / 36e3) / 100 : '', x.marco, x.marco_salida || '', x.salio ? '' : x.otra_entrada ? 'Sin salida marcada' : 'Sigue dentro'])}], `Entradas y salidas ${desdeIng} a ${hastaIng}`); }}, 'Descargar en Excel'));
+  } catch (e) { console.warn(e); c.replaceChildren(el('p.mal', {}, faltaTabla(e) ? 'Falta ejecutar supabase_v2.4.sql en Supabase.' : 'No se pudo cargar. Este registro se consulta con internet.')); }
+}
+
+
 /* ---------- navegación ---------- */
 const ruta = () => decodeURIComponent(location.hash.slice(1)).split('/');
 const scrolls = {}; let previa = null;
@@ -1699,7 +1855,7 @@ const scrolls = {}; let previa = null;
    (inicio, área, departamento, documento), así la flecha y el botón del teléfono hacen lo mismo. */
 let pila = [], pedida = null, espera = null, propio = false;
 const aqui = () => location.hash.slice(1), esta = h => decodeURIComponent(h).split('/').slice(0, 2).join('/');
-const DETALLE = 5, ALTURA = {'': 0, terreno: 1, ajustes: 1, control: 2, personas: 2, trabajadores: 2, d: DETALLE, salida: DETALLE, historial: DETALLE, lecturas: DETALLE};
+const DETALLE = 5, ALTURA = {'': 0, terreno: 1, ajustes: 1, control: 2, personas: 2, trabajadores: 2, ingresos: 4, d: DETALLE, salida: DETALLE, historial: DETALLE, lecturas: DETALLE};
 const altura = h => { const [v, id] = decodeURIComponent(h).split('/'); return v === 'a' ? area(id)?.padre ? 2 : 1 : ALTURA[v] ?? 3; };
 function camino(antes, h) {
   const ya = antes.findIndex(x => esta(x) === esta(h)); if (ya >= 0) return [...antes.slice(0, ya), h];
@@ -1735,8 +1891,8 @@ function pintar() {
   cerrarVisor?.(); cerrarVisor = null; document.body.classList.remove('visor'); vista.replaceChildren();
   const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; if (fuera) { fuera(); colorBarra(''); previa = clave; return; }
   $('#nav-cargar').lastChild.textContent = puedeEditar() ? 'Cargar' : 'Actualizar'; $('#nav-cargar').classList.toggle('gira', !puedeEditar()); $('#nav-cargar svg path').setAttribute('d', puedeEditar() ? 'M12 5v14M5 12h14' : 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6');
-  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b), control: vControl, aprobar: vAprobar, maestro: vMaestro, historial: () => vHistorial(b), observaciones: vObservaciones, vigencias: vVigencias, auditoria: vAuditoria, bitacora: vBitacora, trabajadores: vTrabajadores}[a] || vInicio)();
-  const enT = ['terreno', 'salida', 'registros'].includes(a); $('#nav-terreno').toggleAttribute('aria-current', enT); $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes' && !enT); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
+  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b), control: vControl, aprobar: vAprobar, maestro: vMaestro, historial: () => vHistorial(b), observaciones: vObservaciones, vigencias: vVigencias, auditoria: vAuditoria, bitacora: vBitacora, trabajadores: vTrabajadores, mina: vMina, ingresos: vIngresos}[a] || vInicio)();
+  const enT = ['terreno', 'salida', 'registros', 'mina', 'ingresos'].includes(a); $('#nav-terreno').toggleAttribute('aria-current', enT); $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes' && !enT); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
   colorBarra(a); scrollTo(0, scrolls[clave] || 0); previa = clave;
 }
 const quietoYa = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1810,4 +1966,8 @@ if (history.state?.pila) pila = history.state.pila; else anotarPaso([aqui()]);
 pedida = location.hash;
 pintar();
 if (window.caches) recibirCompartidos().catch(console.warn);
+if (CON) {
+  const cada = () => alDiaMina() && (colaMina().length || ['', 'mina'].includes(ruta()[0])) ? sincronizarMina().catch(e => sinRed(e) || console.warn(e)) : !document.hidden && ruta()[0] === 'mina' && repintarMina();
+  setInterval(cada, 6e4); setInterval(() => colaMina().length && alDiaMina() && cada(), 15e3); addEventListener('online', cada); document.addEventListener('visibilitychange', () => !document.hidden && cada());
+}
 if (CON) { sincronizar(); addEventListener('online', () => sincronizar()); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimoIntento > 6e4) sincronizar(); }); }
