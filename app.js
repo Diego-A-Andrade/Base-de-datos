@@ -1,5 +1,6 @@
 // Control Documental WF: documentos guardados en el teléfono (IndexedDB), sin servidor.
 const $ = s => document.querySelector(s);
+if (self !== top) { document.documentElement.replaceChildren(); throw new Error('Esta app no se abre dentro de otra página'); }
 const vista = $('#vista'), hoja = $('#hoja'), aviso = $('#aviso');
 vista.append = (...x) => Element.prototype.append.apply(vista, x.flat(9).filter(v => v != null && v !== false)); // permite condiciones sueltas
 
@@ -1269,7 +1270,7 @@ async function publicar() {
   if (!navigator.onLine) { cerrarHoja(); return avisar('Necesitas internet para publicar. Tus cambios siguen guardados aquí.'); }
   if (sinc.va) return avisar('Espera a que termine la descarga');
   const {l} = porPublicar(), que = el('p.sec', {style: {'overflow-wrap': 'anywhere'}}, 'Preparando'), barra = el('progress', {max: l.length || 1, value: 0}), malos = []; ocupado = true; hoja.dataset.fija = 1; abrirHoja(el('h2', {}, 'Publicando'), que, barra);
-  const subirFila = (t, j) => pedir(`/rest/v1/${t}?on_conflict=id`, {metodo: 'POST', json: j, cab: {Prefer: 'resolution=merge-duplicates,return=representation'}}), motivo = e => /requiere aprobaci/i.test(e.message) ? 'ahora requiere aprobación: vuelve a publicar' : e.estado === 403 || /row-level|policy/i.test(e.message) ? 'no tienes permiso en esa área' : /foreign key/i.test(e.message) ? 'todavía tiene trabajadores, registros o departamentos asociados' : e.estado === 413 || /size/i.test(e.message) ? 'pesa más de 50 MB' : e.message;
+  const subirFila = (t, j) => pedir(`/rest/v1/${t}?on_conflict=id`, {metodo: 'POST', json: j, cab: {Prefer: 'resolution=merge-duplicates,return=representation'}}), motivo = e => /requiere aprobaci/i.test(e.message) ? 'ahora requiere aprobación: vuelve a publicar' : /quién entrega/i.test(e.message) ? 'solo administración puede cambiar «Lo entrega» en un documento ya publicado' : e.estado === 403 || /row-level|policy/i.test(e.message) ? 'no tienes permiso en esa área' : /foreign key/i.test(e.message) ? 'todavía tiene trabajadores, registros o departamentos asociados' : e.estado === 413 || /size/i.test(e.message) ? 'pesa más de 50 MB' : e.message;
   const borrarArch = async r => { if (r.length) await pedir('/storage/v1/object/documentos', {metodo: 'DELETE', json: {prefixes: r}}).catch(console.warn); };
   let corte = null, aRevision = 0;
   try {
@@ -1703,7 +1704,7 @@ async function vAprobar() {
   } catch (e) { console.warn(e); c.replaceChildren(el('p.mal', {}, porQue(e))); }
 }
 function hojaResolver(s, ok) {
-  const t = el('textarea', {rows: 3}), m = el('p.mal', {role: 'alert'}), b = el('button.btn' + (ok ? '.pri' : '.mal'), {onclick: async () => { if (!ok && t.value.trim().length < 3) { m.textContent = 'Escribe qué hay que corregir.'; return t.focus(); } b.disabled = true; try { await nube16('/rest/v1/rpc/resolver', {metodo: 'POST', json: {p_id: s.id, p_ok: ok, p_comentario: t.value.trim()}}); cerrarHoja(); avisar(ok ? 'Aprobado: ya es la versión vigente' : 'Devuelto para corregir'); await leerControl().catch(() => {}); if (ruta()[0] === 'aprobar') pintar(); sincronizar(); } catch (e) { b.disabled = false; m.textContent = porQue(e); } }}, ok ? 'Aprobar' : 'Rechazar');
+  const t = el('textarea', {rows: 3}), m = el('p.mal', {role: 'alert'}), b = el('button.btn' + (ok ? '.pri' : '.mal'), {onclick: async () => { if (!ok && t.value.trim().length < 3) { m.textContent = 'Escribe qué hay que corregir.'; return t.focus(); } b.disabled = true; try { const j = {p_id: s.id, p_ok: ok, p_comentario: t.value.trim()}; try { await pedir('/rest/v1/rpc/resolver', {metodo: 'POST', json: {...j, p_hash: s.hash}}); } catch (e) { if (!faltaTabla(e)) throw e; await nube16('/rest/v1/rpc/resolver', {metodo: 'POST', json: j}); } cerrarHoja(); avisar(ok ? 'Aprobado: ya es la versión vigente' : 'Devuelto para corregir'); await leerControl().catch(() => {}); if (ruta()[0] === 'aprobar') pintar(); sincronizar(); } catch (e) { b.disabled = false; m.textContent = porQue(e); } }}, ok ? 'Aprobar' : 'Rechazar');
   abrirHoja(el('h2', {}, ok ? 'Aprobar documento' : 'Devolver para corregir'), el('p', {}, s.meta.titulo, s.meta.version && el('span.sec', {}, ` Rev. ${s.meta.version}`)), ok && el('p.sec', {}, `Queda registrado: ${miNombre()}, con fecha y hora. La versión anterior pasa a obsoleta.`), el('label.c', {}, ok ? 'Comentario (opcional)' : 'Qué hay que corregir', t), m, el('div.pila', {}, b, el('button.btn', {onclick: cerrarHoja}, 'Cancelar')));
 }
 

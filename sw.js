@@ -1,6 +1,6 @@
 // Guarda la app completa en el teléfono para que abra sin señal.
 // Al publicar cambios, sube el número de VERSION.
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const PREFIJO = 'carpeta-terreno-';
 const CACHE = PREFIJO + VERSION;
 const LECTOR = 'carpeta-terreno-lector'; // lector de escaneados: se guarda la primera vez que se usa
@@ -49,12 +49,14 @@ self.addEventListener('fetch', e => {
     if (DEL_CONVERSOR.test(u.pathname)) { const l = await caches.open(CONVERSOR), h = await l.match(e.request); if (h) return h; const n = await fetch(e.request, {cache: 'no-store'}); if (n.ok) await l.put(e.request, n.clone()); return n; }
     const r = await c.match(e.request.mode === 'navigate' ? url('index.html') : e.request, {ignoreSearch: true});
     return r || fetch(e.request);
-  })()))());
+  })(), e.request.url))());
 });
 // El conversor usa varios hilos y el navegador solo lo permite en páginas con estas dos cabeceras
-function aislar(r) {
+function aislar(r, ruta) {
   if (!r || r.type === 'opaque' || r.type === 'opaqueredirect' || r.type === 'error') return r;
-  const h = new Headers(r.headers); h.set('Cross-Origin-Opener-Policy', 'same-origin'); h.set('Cross-Origin-Embedder-Policy', 'require-corp'); h.set('Cross-Origin-Resource-Policy', 'same-origin');
+  const h = new Headers(r.headers); h.set('Cross-Origin-Opener-Policy', 'same-origin'); h.set('Cross-Origin-Embedder-Policy', 'require-corp'); h.set('Cross-Origin-Resource-Policy', 'same-origin'); h.set('X-Content-Type-Options', 'nosniff'); h.set('X-Frame-Options', 'DENY');
+  // Página: nadie la puede incrustar. Procesos de fondo (PDF, conversor, lector de escaneados): sin salida a internet
+  const p = new URL(r.url || ruta).pathname; h.set('Content-Security-Policy', /\.m?js$/.test(p) ? `default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'${DEL_CONVERSOR.test(p) ? " 'unsafe-eval'" : ''}; connect-src 'self' blob: data:; worker-src 'self' blob:; font-src 'self' blob: data:; img-src blob: data:` : "frame-ancestors 'none'");
   return new Response([101, 204, 205, 304].includes(r.status) ? null : r.body, {status: r.status, statusText: r.statusText, headers: h});
 }
 async function recibir(req) {
