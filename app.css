@@ -401,3 +401,5 @@ html:not([data-modo=pc]) .solo-pc{display:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
 
 .enl{appearance:none;border:0;background:none;padding:6px 0;font:inherit;font-weight:600;color:var(--azul,inherit);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+.cams .chip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:54px;padding:6px 14px;border-radius:12px;text-align:left}.cams .chip b{font:600 18px/1.2 var(--sc);letter-spacing:.03em}.cams .chip span{font-size:14px;font-weight:400;line-height:1.25}.rotulo{margin:14px 0 6px;font-weight:600}
