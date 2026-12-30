@@ -1,6 +1,6 @@
 // Guarda la app completa en el teléfono para que abra sin señal.
 // Al publicar cambios, sube el número de VERSION.
-const VERSION = '3.3.0';
+const VERSION = '3.4.0';
 const PREFIJO = 'carpeta-terreno-';
 const CACHE = PREFIJO + VERSION;
 const LECTOR = 'carpeta-terreno-lector'; // lector de escaneados: se guarda la primera vez que se usa
@@ -8,7 +8,7 @@ const DEL_LECTOR = /\/(ocr\.min\.js|ocr-worker\.min\.js|tesseract-core[\w-]*\.wa
 const CONVERSOR = 'carpeta-terreno-conversor-1'; // conversor a PDF: igual, se guarda la primera vez
 const DEL_CONVERSOR = /\/office[\w-]*\.(js|bin)$/;
 const COMPARTIDO = 'carpeta-terreno-compartido';
-const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'escaner.js', 'conversor.js', 'reportes.js', 'pdf-lib.min.js', 'config.js', 'manifest.webmanifest', 'logo.png', 'icono-app-180.png', 'icono-app-192.png', 'icono-app-512.png', 'icono-app-m192.png', 'icono-app-m512.png',
+const ARCHIVOS = ['index.html', 'app.css', 'app.js', 'escaner.js', 'conversor.js', 'reportes.js', 'pdf-lib.min.js', 'config.js', 'manifest.webmanifest', 'logo.png', 'icono-app-180.png', 'icono-app-192.png', 'icono-app-512.png', 'icono-app-m192.png', 'icono-app-m512.png', 'icono-aviso.png',
   'pdf.min.mjs', 'pdf.worker.min.mjs', 'jszip.min.js', 'docx-preview.min.js',
   'barlow-latin-400-normal.woff2', 'barlow-latin-600-normal.woff2',
   'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2',
@@ -34,6 +34,19 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('message', e => {
   if (e.data === 'activar') self.skipWaiting();
   if (e.data === 'verificar') e.waitUntil(completar().then(() => true, () => false).then(ok => e.ports[0] && e.ports[0].postMessage({ok, version: VERSION})));
+});
+// Notificaciones: llegan aunque la app esté cerrada
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data.json(); } catch (err) { /* sin contenido */ }
+  e.waitUntil(self.registration.showNotification(String(m.t || 'Control Documental WF'), {body: String(m.c || ''), icon: url('icono-app-192.png'), badge: url('icono-aviso.png'), tag: String(m.g || 'wf'), lang: 'es-CL', data: {ir: String(m.r || '')}}));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const r = e.notification.data?.ir || '';
+  e.waitUntil((async () => {
+    const l = (await self.clients.matchAll({type: 'window', includeUncontrolled: true})).filter(c => c.url.startsWith(self.registration.scope)), c = l.find(x => x.visibilityState === 'visible') || l[0];
+    if (c) { try { await c.focus(); c.postMessage({ir: r}); return; } catch (err) { /* no dejó enfocarla: se abre otra */ } }
+    await self.clients.openWindow(self.registration.scope + '?ir=' + encodeURIComponent(r));
+  })());
 });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

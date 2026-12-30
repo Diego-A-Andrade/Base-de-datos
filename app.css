@@ -405,3 +405,8 @@ html:not([data-modo=pc]) .solo-pc{display:none!important}
 .cams .chip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:54px;padding:6px 14px;border-radius:12px;text-align:left}.cams .chip b{font:600 18px/1.2 var(--sc);letter-spacing:.03em}.cams .chip span{font-size:14px;font-weight:400;line-height:1.25}.rotulo{margin:14px 0 6px;font-weight:600}
 
 .prox+.prox{margin-top:6px}[aria-label="Trabajo realizado"]{margin-top:10px;padding-top:10px;border-top:1px solid var(--lin)}[aria-label="Trabajo realizado"][hidden]{display:none}
+
+.invita{margin:14px 0;padding:16px;border:1px solid var(--act);border-radius:12px}.invita b{font:600 19px/1.25 var(--sc)}.invita p{margin:4px 0 12px}.invita .btn{flex:1}
+.avs{list-style:none;margin:0 0 8px;padding:0}.avs li{border-bottom:1px solid var(--lin);padding:6px 0}.avs label.op{border:0}.cuanto{display:flex;align-items:center;gap:12px;margin:0 0 10px 38px}.cuanto[hidden]{display:none}.cuanto input{width:92px;min-height:46px;padding:8px 12px;border:1px solid var(--lin);border-radius:10px;background:var(--fondo,transparent);color:inherit;font:inherit}
+.envios{list-style:none;margin:0;padding:0}.envios li{padding:10px 0;border-bottom:1px solid var(--lin)}.envios .sec{display:block}
+[data-modo=pc] .invita,[data-modo=pc] .avs,[data-modo=pc] .envios{max-width:760px}

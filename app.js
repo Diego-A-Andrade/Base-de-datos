@@ -707,7 +707,7 @@ function vInicio() {
   const resultados = () => { const r = buscar(q); return r.length ? [el('h2', {}, n_docs(r.length)), el('ul.docs', {}, r.slice(0, 60).map(x => filaDoc(x.d, x, true)))] : [el('div.vacio', {}, el('h2', {}, 'Nada con esas palabras'), el('p', {}, 'Prueba con menos palabras o con el nombre de la labor.'), areas.some(a => sinBajar(a.id)) && el('p.sec', {}, 'Solo se busca en las áreas descargadas en este teléfono.'), areas.some(a => !abierta(a)) && el('p.sec', {}, 'Las áreas cerradas con clave no se incluyen.'), docs.some(d => d.sinTexto || d.tipo === 'img') && el('p.sec', {}, 'Hay fotos o PDF escaneados sin texto reconocido: esos solo se encuentran por título, lugar o notas.'))]; };
   const portada = () => {
     const nuevos = docs.filter(d => d.nuevo).length, favs = docs.filter(d => d.fav).sort((a, b) => b.visto - a.visto), rec = docs.filter(d => d.visto && !d.fav).sort((a, b) => b.visto - a.visto).slice(0, 5), venc = docs.filter(vencido).length, novs = docs.filter(d => d.nov).sort((a, b) => (b.mod || 0) - (a.mod || 0));
-    const seguimiento = [tarjetaMina(), tarjetaCam(), tarjetaTerreno(), porConfirmar().length > 0 && el('a.linea.aten', {href: '#porleer'}, `Confirma la lectura de ${n_docs(porConfirmar().length)}`, ico('sigue'))], aMano = favs.length > 0 && [el('h2', {}, 'A mano'), el('div.mano', {}, favs.map(d => el('a', {href: '#d/' + d.id}, mini(d), el('span', {}, d.titulo))))], recientes = rec.length > 0 && [el('h2', {}, 'Abiertos hace poco'), el('ul.docs', {}, rec.map(d => filaDoc(d, null, true)))];
+    const seguimiento = [tarjetaMina(), tarjetaCam(), invitaAvisos(), tarjetaTerreno(), porConfirmar().length > 0 && el('a.linea.aten', {href: '#porleer'}, `Confirma la lectura de ${n_docs(porConfirmar().length)}`, ico('sigue'))], aMano = favs.length > 0 && [el('h2', {}, 'A mano'), el('div.mano', {}, favs.map(d => el('a', {href: '#d/' + d.id}, mini(d), el('span', {}, d.titulo))))], recientes = rec.length > 0 && [el('h2', {}, 'Abiertos hace poco'), el('ul.docs', {}, rec.map(d => filaDoc(d, null, true)))];
     const l = [
       CON && lineaSinc('botones'), avisosControl(),
       !docs.length && puedeEditar() && el('div.vacio', {}, el('h2', {}, 'Carga tus primeros documentos'), el('p', {}, 'Elige varios a la vez: PDF, Word, Excel, fotos o un ZIP con carpetas. Se ordenan solos y quedan en el teléfono.'), el('button.btn.pri.todo', {onclick: hojaCargar}, 'Cargar documentos')),
@@ -847,7 +847,7 @@ function vAjustes() {
   listaSinSenal().then(ok => { estado.textContent = ok ? 'Lista para usar sin señal.' : 'Todavía no está completa para usarse sin señal. Ábrela una vez con internet.'; estado.className = ok ? '' : 'mal'; });
   navigator.storage?.estimate?.().then(async e => { const p = await navigator.storage.persisted?.(); uso.textContent = `${n_docs(docs.length)}, ${peso(docs.reduce((a, d) => a + d.tam, 0))} usados y ${peso(Math.max(0, e.quota - e.usage))} disponibles.` + (p === false && docs.length ? ' El teléfono podría borrar los datos si queda sin espacio: mantén un respaldo.' : ''); });
   const dias = aj.respaldo ? Math.floor((Date.now() - aj.respaldo) / 864e5) : -1;
-  vista.append(...[el('h1', {}, 'Ajustes'), CON && seccionCuenta(),
+  vista.append(...[el('h1', {}, 'Ajustes'), CON && seccionCuenta(), CON && seccionAvisos(),
     el('h2', {}, enPc() ? 'En este equipo' : 'En este teléfono'), estado, uso,
     !instalada && (instalar ? el('button.btn.pri.todo', {onclick: async () => { instalar.prompt(); await instalar.userChoice; instalar = null; pintar(); }}, 'Instalar en el teléfono') : el('p.sec', {}, esIOS ? 'Para instalarla: en Safari toca Compartir y luego «Agregar a inicio». Carga los documentos desde la app ya instalada.' : 'Para instalarla: en el menú de Chrome toca «Instalar app» o «Agregar a pantalla principal».')),
     puedeEditar() && [el('h2', {}, 'Respaldo'), el('p' + (docs.length && (dias < 0 || dias > 30) ? '.mal' : '.sec'), {}, dias < 0 ? 'Aún no has guardado un respaldo. Si se pierde el teléfono, se pierden los documentos.' : dias === 0 ? 'Último respaldo: hoy.' : `Último respaldo: hace ${dias} día${dias > 1 ? 's' : ''}.`),
@@ -1138,7 +1138,7 @@ async function vDoc(id, pag) {
 const CON = (() => { const c = window.CONEXION || {}, url = (c.url || '').trim().replace(/\/+$/, ''), clave = (c.clave || '').trim(); return url && clave ? {url, clave} : null; })();
 const claveSecreta = CON && (/^sb_secret_/.test(CON.clave) || (() => { try { return JSON.parse(atob(CON.clave.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } })());
 let ses = CON ? await leer('ajustes', 'sesion') || null : null, ultimoIntento = 0, renovando = null;
-for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'mina', 'minaCola', 'ultimaMina', 'flota', 'flotaCola']) aj[k] = await leer('ajustes', k);
+for (const k of ['borrados', 'borradosA', 'borradosT', 'sincronizado', 'sigo', 'nube', 'listas', 'cfg', 'leidas', 'porEnviar', 'ultimaSalida', 'control', 'vig', 'obs', 'obsEnviar', 'obsVistas', 'trab', 'alertas', 'mina', 'minaCola', 'ultimaMina', 'flota', 'flotaCola', 'avisosC', 'avisosOn', 'avisosNo', 'avisosLlave']) aj[k] = await leer('ajustes', k);
 const sinc = {va: false, texto: '', hecho: 0, total: 0, espera: null, error: ''};
 const puedeEditar = () => !CON || !!(ses?.perfil?.activo && ses.perfil.editor), esJef = () => !!ses?.perfil?.jefatura, esAdmin = () => !!(ses?.perfil?.activo && ses.perfil.admin);
 const guardarSes = () => escribir([['ajustes', ses, 'sesion']]);
@@ -1390,8 +1390,8 @@ function vClaveNueva() { // obligatoria: no hay forma de seguir sin crearla
       el('label.c', {}, 'Contraseña nueva', x), el('label.c', {}, 'Repítela', y), el('label.op', {}, v, 'Mostrar lo que escribo'), m, b, el('button.btn.todo', {type: 'button', style: {'margin-top': '10px'}, onclick: salir}, 'Entrar con otra cuenta')));
 }
 async function salir() {
-  const t = ses?.acceso; if (t && navigator.onLine) auth('logout?scope=local', undefined, 'POST', t).catch(() => {});
-  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube'], ['ajustes', null, 'listas'], ['ajustes', null, 'leidas'], ['ajustes', null, 'porEnviar'], ...['control', 'vig', 'obs', 'obsVistas', 'trab', 'alertas', 'ultimaSalida', 'mina', 'ultimaMina', 'flota'].map(k => ['ajustes', null, k])]); aj.flota = aj.mina = aj.ultimaMina = aj.control = aj.vig = aj.obs = aj.obsVistas = aj.trab = aj.alertas = aj.ultimaSalida = undefined; aj.sincronizado = 0; aj.sigo = aj.nube = aj.listas = aj.leidas = aj.porEnviar = undefined; q = ''; cerrarHoja(); pintar();
+  await quitarAvisos().catch(() => {}); const t = ses?.acceso; if (t && navigator.onLine) auth('logout?scope=local', undefined, 'POST', t).catch(() => {});
+  await borrarDelTelefono(); ses = null; await escribir([['ajustes', null, 'sesion'], ['ajustes', null, 'sincronizado'], ['ajustes', null, 'sigo'], ['ajustes', null, 'nube'], ['ajustes', null, 'listas'], ['ajustes', null, 'leidas'], ['ajustes', null, 'porEnviar'], ...['control', 'vig', 'obs', 'obsVistas', 'trab', 'alertas', 'ultimaSalida', 'mina', 'ultimaMina', 'flota', 'avisosC', 'avisosOn'].map(k => ['ajustes', null, k])]); aj.avisosC = aj.avisosOn = undefined; aj.flota = aj.mina = aj.ultimaMina = aj.control = aj.vig = aj.obs = aj.obsVistas = aj.trab = aj.alertas = aj.ultimaSalida = undefined; aj.sincronizado = 0; aj.sigo = aj.nube = aj.listas = aj.leidas = aj.porEnviar = undefined; q = ''; cerrarHoja(); pintar();
 }
 function hojaSalir() { const p = puedeEditar() ? porPublicar().n : 0; abrirHoja(el('h2', {}, 'Cerrar sesión'), el('p', {}, 'Se borran de este teléfono los documentos descargados. Para verlos de nuevo tendrás que entrar con internet.'), p > 0 && el('p.mal', {}, `Tienes ${p} cambio${p > 1 ? 's' : ''} sin publicar.`), sinEnviar() > 0 && el('p.mal', {}, 'Tienes documentos de terreno sin enviar. Envíalos antes de cerrar sesión.'), colaMina().length > 0 && el('p.mal', {}, 'Tienes marcas de entrada o salida de mina sin enviar. Conéctate a internet antes de cerrar sesión.'), colaFlota().length > 0 && el('p.mal', {}, 'Tienes anotaciones de camionetas sin enviar. Conéctate a internet antes de cerrar sesión.'), el('div.pila', {}, el('button.btn.mal', {onclick: salir}, 'Cerrar sesión'), el('button.btn', {onclick: cerrarHoja}, 'Cancelar'))); }
 function hojaMiClave(primera) {
@@ -2266,14 +2266,14 @@ function pintar() {
   cerrarVisor?.(); cerrarVisor = null; document.body.classList.remove('visor', 'con-lista'); vista.replaceChildren();
   const fuera = CON && sinAcceso(); $('#nav').hidden = !!fuera; document.body.classList.toggle('sin-menu', !!fuera); if (fuera) { fuera(); colorBarra(''); previa = clave; return; }
   $('#nav-cargar').lastChild.textContent = puedeEditar() ? 'Cargar' : 'Actualizar'; $('#nav-cargar').classList.toggle('gira', !puedeEditar()); $('#nav-cargar svg path').setAttribute('d', puedeEditar() ? 'M12 5v14M5 12h14' : 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6');
-  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b), control: vControl, aprobar: vAprobar, maestro: vMaestro, historial: () => vHistorial(b), observaciones: vObservaciones, vigencias: vVigencias, auditoria: vAuditoria, bitacora: vBitacora, trabajadores: vTrabajadores, mina: vMina, ingresos: vIngresos, camionetas: vCamionetas, camioneta: () => vCamioneta(b)}[a] || vInicio)();
+  ({'': vInicio, a: () => vArea(b), d: () => vDoc(b, +c || 1), revisar: vRevisar, vencidos: vVencidos, ajustes: vAjustes, personas: vPersonas, t: () => vTipo(b), terreno: vTerreno, salida: () => vSalida(b), registros: () => vRegistros(b), contactos: vContactos, porleer: vPorLeer, lecturas: () => vLecturas(b), control: vControl, aprobar: vAprobar, maestro: vMaestro, historial: () => vHistorial(b), observaciones: vObservaciones, vigencias: vVigencias, auditoria: vAuditoria, bitacora: vBitacora, trabajadores: vTrabajadores, mina: vMina, ingresos: vIngresos, camionetas: vCamionetas, camioneta: () => vCamioneta(b), avisos: vAvisos}[a] || vInicio)();
   const enT = ['terreno', 'salida', 'registros', 'mina', 'ingresos'].includes(a); $('#nav-terreno').toggleAttribute('aria-current', enT); $('#nav-inicio').toggleAttribute('aria-current', a !== 'ajustes' && !enT); $('#nav-ajustes').toggleAttribute('aria-current', a === 'ajustes');
   if (enPc()) pintarLado(a, b);
   colorBarra(a); scrollTo(0, scrolls[clave] || 0); previa = clave;
 }
 function pintarLado(a, b) { // menú de la vista de computador
   $('#nav-mina').hidden = !conMina(); $('#nav-camionetas').hidden = !(conFlota() && (flota().length || gestionaFlota())); $('#nav-control').hidden = !CON || !(controla() || supervisa());
-  const dentro = conMina() ? dentroMina() : [], doc = a === 'd' ? docs.find(d => d.id === b)?.area : '', act = a === 'a' ? b : doc, cual = a === 'mina' || a === 'ingresos' ? 'mina' : a.startsWith('camioneta') ? 'camionetas' : ['terreno', 'salida', 'registros'].includes(a) ? 'terreno' : ['ajustes', 'personas'].includes(a) ? 'ajustes' : ['control', 'aprobar', 'maestro', 'historial', 'lecturas', 'observaciones', 'vigencias', 'auditoria', 'bitacora', 'trabajadores'].includes(a) ? 'control' : 'inicio';
+  const dentro = conMina() ? dentroMina() : [], doc = a === 'd' ? docs.find(d => d.id === b)?.area : '', act = a === 'a' ? b : doc, cual = a === 'mina' || a === 'ingresos' ? 'mina' : a.startsWith('camioneta') ? 'camionetas' : ['terreno', 'salida', 'registros'].includes(a) ? 'terreno' : ['ajustes', 'personas', 'avisos'].includes(a) ? 'ajustes' : ['control', 'aprobar', 'maestro', 'historial', 'lecturas', 'observaciones', 'vigencias', 'auditoria', 'bitacora', 'trabajadores'].includes(a) ? 'control' : 'inicio';
   for (const k of ['inicio', 'mina', 'camionetas', 'terreno', 'control', 'ajustes']) $('#nav-' + k).toggleAttribute('aria-current', k === cual && !act);
   $('#nav-mina i').textContent = dentro.length || '';
   const una = x => { const suyas = idsDe(x.id), n = docs.filter(d => suyas.includes(d.area)).length; return el('a' + (x.padre ? '.sub' : ''), {href: '#a/' + x.id, 'aria-current': x.id === act ? 'true' : null}, el('span.punto', {style: tono(x)}), el('span', {}, x.nombre), !abierta(x) ? ico('candado') : sinBajar(x.id) ? ico('nube') : n > 0 && el('small', {}, String(n))); };
@@ -2340,13 +2340,77 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.ready.then(() => listaSinSenal()); // repone lo que falte
   }).catch(e => console.warn('Sin modo offline:', e));
 }
+/* ---------- notificaciones al teléfono ---------- */
+const AVISOS = [
+  ['Camionetas', [['mant', 'Mantención general y filtros', 'Al acercarse el kilometraje y al pasarse. Llega a jefatura y al área de la camioneta.'], ['camdoc', 'Papeles por vencer', 'Revisión técnica, gases, permiso y SOAP. Llega a jefatura.', 'Días de anticipación'], ['cam_sinkm', 'Sin kilometraje reciente', 'Llega a jefatura y al área de la camioneta.', 'Días sin anotar'], ['cam_novedad', 'Novedades y reparaciones', 'Lo que se anota al recibirla o en la bitácora. Llega a jefatura y al área.'], ['cam_hecha', 'Mantención realizada', 'Llega a jefatura.'], ['cam_recibida', 'Cada recepción de turno', 'Son varias al día. Llega a jefatura.']]],
+  ['Documentos', [['aprobar', 'Documento espera aprobación', 'Llega a quienes aprueban.'], ['resuelta', 'Aprobado o rechazado', 'Llega a quien lo envió.'], ['leer', 'Nuevo con «Leí y entendí»', 'Llega a quienes deben confirmarlo.'], ['leer_rec', 'Recordar lecturas pendientes', 'Una vez por documento, a quien no ha confirmado.', 'Días sin confirmar'], ['aprobar_rec', 'Recordar aprobaciones pendientes', 'Llega a quienes aprueban.', 'Días esperando'], ['doc_nuevo', 'Todo documento nuevo o actualizado', 'Llega a quienes ven esa área.'], ['doc_vence', 'Documentos por vencer', 'Llega a jefatura y a quienes suben documentos.', 'Días de anticipación'], ['observacion', 'Observación desde terreno', 'Llega a quienes suben o aprueban documentos.'], ['obs_resp', 'Respuesta a una observación', 'Llega a quien la hizo.']]],
+  ['Mina y terreno', [['mina_horas', 'Muchas horas marcado dentro', 'Puede ser una salida sin marcar. Llega a jefatura. No reemplaza el control de emergencia.', 'Horas dentro'], ['mina_mov', 'Cada entrada y salida', 'Son muchas al día. Llega a jefatura.'], ['registro', 'Registro de terreno subido', 'ARO, check list y otros. Llega a jefatura.']]],
+  ['Personas e instrumentos', [['vig_persona', 'Licencias, cursos y exámenes por vencer', 'Cada persona recibe lo suyo. A jefatura le llega el nombre, sin decir qué vence.', 'Días de anticipación'], ['vig_instr', 'Instrumentos por vencer', 'Llega a jefatura y a quienes suben documentos.', 'Días de anticipación'], ['cuenta', 'Cuenta por activar', 'Llega a administración.']]]];
+const puedeAvisos = 'serviceWorker' in navigator && 'PushManager' in self && 'Notification' in self, dioPermiso = () => puedeAvisos && Notification.permission === 'granted'; let sin34 = false;
+const conAvisos = () => CON && !sin34 && (aj.avisosC || []).length > 0, avisosPuestos = () => dioPermiso() && !!aj.avisosOn;
+const pedirAvisos = async j => { try { return await pedir('/functions/v1/avisos', {metodo: 'POST', json: j}); } catch (e) { if (e.estado === 404) throw new ErrApi('Falta crear la función «avisos» en Supabase.', 404); if (e.estado === 401) throw new ErrApi('En Supabase, abre la función «avisos» y desactiva «Verify JWT».', 401); throw e; } };
+const porQueAviso = e => sinRed(e) ? 'Necesitas internet.' : faltaTabla(e) && !/función/.test(e.message) ? 'Falta ejecutar supabase_v3.4.sql en Supabase.' : e instanceof ErrApi ? e.message : 'El teléfono no pudo registrarse. Revisa internet y vuelve a intentarlo.';
+const suscrito = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+const esteEquipo = () => { const u = navigator.userAgent, n = /Firefox|FxiOS/.test(u) ? 'Firefox' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Edg/.test(u) ? 'Edge' : /Chrome|CriOS/.test(u) ? 'Chrome' : 'Safari'; return `${n} en ${esIOS ? 'iPhone' : /Android/.test(u) ? 'Android' : 'computador'}`; };
+async function registrarEquipo() { // deja este teléfono anotado a nombre de quien tiene la sesión
+  const llave = aj.avisosLlave || (await pedirAvisos({accion: 'llave'})).llave; if (llave !== aj.avisosLlave) await ajustar('avisosLlave', llave);
+  const k = Uint8Array.from(atob(llave.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)), g = (await navigator.serviceWorker.ready).pushManager; let x = await g.getSubscription();
+  if (x?.options?.applicationServerKey && new Uint8Array(x.options.applicationServerKey).join() !== k.join()) { await x.unsubscribe(); x = null; }
+  x ||= await g.subscribe({userVisibleOnly: true, applicationServerKey: k}); const j = x.toJSON();
+  await pedir('/rest/v1/rpc/push_alta', {metodo: 'POST', json: {p_endpoint: x.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_equipo: esteEquipo()}}); const vieja = aj.avisosOn?.e; if (vieja && vieja !== x.endpoint) await pedir('/rest/v1/rpc/push_baja', {metodo: 'POST', json: {p_endpoint: vieja}}).catch(console.warn); await ajustar('avisosOn', {e: x.endpoint, t: Date.now()});
+}
+async function ponerAvisos(b) {
+  const p = Notification.requestPermission(); b && (b.disabled = true); // el permiso se pide apenas se toca el botón: iPhone lo exige así
+  try { if (await p !== 'granted') { pintar(); return avisar('No se dio el permiso. Puedes cambiarlo en los ajustes del teléfono.', null, null, 7000); } avisar('Activando…', null, null, 0); await registrarEquipo(); quieto(); avisar('Notificaciones activadas', 'Probar', probarAviso, 9000); }
+  catch (e) { console.warn(e); b && (b.disabled = false); avisar(porQueAviso(e), null, null, 9000); }
+}
+async function quitarAvisos() {
+  if (!puedeAvisos || !aj.avisosOn) return; const e = aj.avisosOn.e; await ajustar('avisosOn', undefined);
+  if (navigator.onLine) await pedir('/rest/v1/rpc/push_baja', {metodo: 'POST', json: {p_endpoint: e}}).catch(console.warn); await (await suscrito())?.unsubscribe();
+}
+async function probarAviso() { try { await pedir('/rest/v1/rpc/push_prueba', {metodo: 'POST', json: {p_endpoint: aj.avisosOn?.e || ''}}); avisar('Enviada. Debería llegar en unos segundos.', null, null, 6000); pedirAvisos({accion: 'enviar'}).catch(e => avisar(porQueAviso(e), null, null, 9000)); } catch (e) { avisar(porQueAviso(e), null, null, 8000); } }
+async function sincronizarAvisos() { // qué avisos hay, y que este teléfono siga anotado aunque el navegador le cambie la dirección
+  const antes = conAvisos(); try { await ajustar('avisosC', await pedir('/rest/v1/avisos_config?select=*&order=orden')); sin34 = false; } catch (e) { if (!faltaTabla(e)) throw e; sin34 = true; if (aj.avisosC) await ajustar('avisosC', undefined); }
+  if (conAvisos() && avisosPuestos()) { const x = await suscrito(); if (!x || x.endpoint !== aj.avisosOn.e || Date.now() - aj.avisosOn.t > 6048e5) await registrarEquipo(); }
+  if (antes !== conAvisos() && ['', 'ajustes'].includes(ruta()[0]) && !hoja.open && !q) quieto();
+}
+const invitaAvisos = () => conAvisos() && puedeAvisos && Notification.permission === 'default' && !aj.avisosNo && el('div.invita', {}, el('b', {}, 'Recibe avisos en este teléfono'), el('p', {}, puedeEditar() || esJef() || esAdmin() ? 'Mantenciones, documentos por aprobar y vencimientos, aunque la app esté cerrada.' : 'Documentos por confirmar y mantenciones de tu camioneta, aunque la app esté cerrada.'),
+  el('div.fila', {}, el('button.btn.pri', {onclick: e => ponerAvisos(e.currentTarget)}, 'Activar'), el('button.btn', {onclick: async () => { await ajustar('avisosNo', true); quieto(); avisar('Puedes activarlas en Ajustes'); }}, 'Ahora no')));
+function seccionAvisos() {
+  if (sin34) return esAdmin() && [el('h2', {}, 'Notificaciones'), el('p.mal', {}, 'Falta ejecutar supabase_v3.4.sql en Supabase.')]; if (!conAvisos()) return null; const tel = enPc() ? 'este equipo' : 'este teléfono';
+  return [el('h2', {}, 'Notificaciones'), ...(!puedeAvisos ? [el('p.sec', {}, esIOS ? 'En iPhone se necesita iOS 16.4 o superior y tener la app en la pantalla de inicio: en Safari toca Compartir y luego «Agregar a inicio». Ábrela desde ahí y actívalas aquí.' : 'Este navegador no permite notificaciones. Prueba con Chrome o Firefox.')]
+    : Notification.permission === 'denied' ? [el('p', {}, `Están bloqueadas en ${tel}. Para permitirlas, abre los ajustes del teléfono, busca esta app o tu navegador, entra a Notificaciones y actívalas. Después vuelve aquí.`)]
+    : avisosPuestos() ? [el('p', {}, `Activas en ${tel}.`), el('div.pila', {}, el('button.btn', {onclick: probarAviso}, 'Enviar prueba'), el('button.btn', {onclick: async e => { e.currentTarget.disabled = true; await quitarAvisos().catch(console.warn); quieto(); avisar('Notificaciones desactivadas'); }}, `Desactivar en ${tel}`))]
+    : [el('p.sec', {}, 'Llegan aunque la app esté cerrada. Se activan en cada teléfono por separado.'), el('button.btn.pri.todo', {onclick: e => ponerAvisos(e.currentTarget)}, `Activar en ${tel}`)]),
+    esAdmin() && el('a.btn.todo', {href: '#avisos', style: {'margin-top': '10px'}}, 'Elegir qué se avisa')];
+}
+async function vAvisos() { // administración decide qué avisos existen
+  if (!CON || !esAdmin()) return ir('', true); const c = el('div', {}, el('p.sec', {}, 'Cargando…')); vista.append(el('div.banda', {}, cabecera('Notificaciones')), c); let e;
+  try { await sincronizarAvisos(); if (sin34) throw new ErrApi('Falta ejecutar supabase_v3.4.sql en Supabase.'); e = await pedir('/rest/v1/rpc/avisos_estado', {metodo: 'POST', json: {}}); } catch (x) { console.warn(x); return c.replaceChildren(el('p.mal', {}, porQueAviso(x))); }
+  let falta = ''; if (!e.funcion) try { await pedirAvisos({accion: 'llave'}); } catch (x) { falta = porQueAviso(x); } if (ruta()[0] !== 'avisos') return;
+  const de = Object.fromEntries(aj.avisosC.map(x => [x.tipo, x])), nombre = Object.fromEntries(AVISOS.flatMap(g => g[1].map(x => [x[0], x[1]])));
+  const poner = async (t, j, deshacer) => { try { const f = await pedir('/rest/v1/avisos_config?tipo=eq.' + t, {metodo: 'PATCH', json: j, cab: {Prefer: 'return=representation'}}); if (!f?.length) throw new ErrApi('No tienes permiso para cambiarlo.'); Object.assign(de[t], j); await ajustar('avisosC', aj.avisosC); avisar('activo' in j ? j.activo ? 'Aviso encendido' : 'Aviso apagado' : 'Guardado'); } catch (x) { console.warn(x); deshacer(); avisar(porQueAviso(x), null, null, 7000); } };
+  const fila = ([t, n, d, u]) => { const x = de[t]; if (!x) return null; const num = u && el('input', {type: 'number', inputmode: 'numeric', min: 1, max: 365, value: x.valor, onchange: () => { const k = Math.round(+num.value); if (!(k >= 1 && k <= 365)) { num.value = x.valor; return avisar('Usa un número entre 1 y 365'); } num.value = k; const a = x.valor; poner(t, {valor: k}, () => { num.value = a; }); }}), aj1 = u && el('label.cuanto', {hidden: !x.activo}, el('span', {}, u), num);
+    const ck = el('input', {type: 'checkbox', checked: x.activo, onchange: () => { const v = ck.checked; if (aj1) aj1.hidden = !v; poner(t, {activo: v}, () => { ck.checked = !v; if (aj1) aj1.hidden = v; }); }}); return el('li', {}, el('label.op', {}, ck, el('span', {}, n, el('span.sec', {}, d))), aj1); };
+  const p = e.personas || [], ul = e.ultimos || [];
+  c.replaceChildren(...[falta && el('p.mal', {}, falta), !e.programado && el('p.mal', {}, 'El envío automático no está programado. Vuelve a ejecutar supabase_v3.4.sql.'), el('p', {}, 'Lo que marques aquí vale para todos. Cada persona decide si activa las notificaciones en su teléfono. Donde dice jefatura, también llega a administración.'),
+    AVISOS.map(([g, l]) => [el('h2', {}, g), el('ul.avs', {}, l.map(fila))]),
+    el('h2', {}, 'Quiénes las tienen activas'), el('p', {}, p.length ? `${p.length} de ${e.activas} personas: ${p.join(', ')}.` : 'Nadie todavía. Se activan en Ajustes, en cada teléfono.'),
+    el('h2', {}, 'Últimos envíos'), ul.length ? el('ul.envios', {}, ul.map(x => el('li', {}, el('b', {}, x.titulo), el('span.sec', {}, `${nombre[x.tipo] || 'Prueba'}, ${momento(x.creado)}`), el('span.sec' + (x.enviado && !x.ok ? '.porv' : ''), {}, !x.enviado ? 'En espera' : x.ok ? `Entregado en ${x.ok} ${x.ok === 1 ? 'equipo' : 'equipos'}` + (x.mal ? `, ${x.mal} sin respuesta` : '') : 'No llegó a ningún equipo')))) : el('p.sec', {}, 'Todavía no se ha enviado ninguno.')].flat(9).filter(Boolean));
+}
+async function abrirAviso(r) { // al tocar una notificación
+  if (typeof r !== 'string' || !/^[a-z]*(\/[\w-]{1,80})?$/i.test(r) || !CON || sinAcceso()) return; const [a, b] = r.split('/'), falta = () => a === 'd' ? !docs.some(d => d.id === b) : a === 'camioneta' ? !laCam(b) : false; if (hoja.open) { if (hoja.dataset.fija) return; cerrarHoja(); }
+  if (falta() && navigator.onLine) { avisar('Buscando…', null, null, 0); try { if (a === 'camioneta') await sincronizarFlota(); else { for (let i = 0; sinc.va && i < 80; i++) await new Promise(k => setTimeout(k, 250)); if (falta()) await sincronizar(); for (let i = 0; sinc.va && i < 80; i++) await new Promise(k => setTimeout(k, 250)); } } catch (e) { console.warn(e); } aviso.hidden = true; }
+  if (falta()) { ir(a === 'camioneta' ? 'camionetas' : ''); return avisar(navigator.onLine ? 'Ese documento no está descargado en este teléfono.' : 'Necesitas internet para abrirlo.', null, null, 6000); }
+  ir(r); if (navigator.onLine) { sincronizar(); if (a.startsWith('camioneta')) flotaCallada(); }
+}
 async function recibirCompartidos() {
   const c = await caches.open('carpeta-terreno-compartido'), fs = [];
   for (const k of await c.keys()) { const r = await c.match(k); fs.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-nombre') || 'Archivo'), {type: r.headers.get('content-type') || ''})); }
   const ar = sessionStorage.getItem('cargaArea') || ''; sessionStorage.removeItem('cargaArea'); if (fs.length && !(CON && sinAcceso())) { await cargar(fs, ar ? {area: ar} : undefined); for (const k of await c.keys()) await c.delete(k); }
 }
 const compartido = new URLSearchParams(location.search).has('compartido');
-if (compartido) history.replaceState(null, '', location.pathname);
+const desdeAviso = new URLSearchParams(location.search).get('ir'); if (compartido || desdeAviso !== null) history.replaceState(null, '', location.pathname);
 if (history.state?.pila) pila = history.state.pila; else anotarPaso([aqui()]);
 pedida = location.hash;
 pintar();
@@ -2357,3 +2421,7 @@ if (CON) {
   setInterval(cada, 6e4); setInterval(() => colaMina().length && alDiaMina() && cada(), 15e3); addEventListener('online', cada); document.addEventListener('visibilitychange', () => !document.hidden && cada());
 }
 if (CON) { sincronizar(); addEventListener('online', () => sincronizar()); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimoIntento > 6e4) sincronizar(); }); }
+if (CON && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && typeof e.data.ir === 'string') abrirAviso(e.data.ir); }); if (desdeAviso !== null) setTimeout(() => abrirAviso(desdeAviso), 0);
+  const cada = () => navigator.onLine && ses?.perfil?.activo && !sinAcceso() && sincronizarAvisos().catch(e => sinRed(e) || console.warn(e)); setTimeout(cada, 2500); setInterval(cada, 36e5); addEventListener('online', cada);
+}
