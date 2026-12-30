@@ -410,3 +410,11 @@ html:not([data-modo=pc]) .solo-pc{display:none!important}
 .avs{list-style:none;margin:0 0 8px;padding:0}.avs li{border-bottom:1px solid var(--lin);padding:6px 0}.avs label.op{border:0}.cuanto{display:flex;align-items:center;gap:12px;margin:0 0 10px 38px}.cuanto[hidden]{display:none}.cuanto input{width:92px;min-height:46px;padding:8px 12px;border:1px solid var(--lin);border-radius:10px;background:var(--fondo,transparent);color:inherit;font:inherit}
 .envios{list-style:none;margin:0;padding:0}.envios li{padding:10px 0;border-bottom:1px solid var(--lin)}.envios .sec{display:block}
 [data-modo=pc] .invita,[data-modo=pc] .avs,[data-modo=pc] .envios{max-width:760px}
+
+/* 3.6: ficha, charlas y cuadro de lecturas */
+.gente .grupo.con{display:flex;align-items:center;justify-content:space-between;gap:10px}.gente .grupo .chip{min-height:36px;padding:2px 12px;font-size:14px;background:var(--bg)}
+.res a{color:inherit;font-weight:600}.contactos a.t{color:inherit;text-decoration:none}.res .fila{flex-wrap:wrap;margin-top:8px}.vermas{margin:0 0 6px}
+.lects{list-style:none;margin:0 0 16px;padding:0}.lects>li{border-bottom:1px solid var(--lin)}.lects .uno{padding:12px 0}.lects b,.lects summary .sec,.lects .uno .sec{display:block;line-height:1.35}
+.lects summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 4px 12px 0;cursor:pointer;list-style:none}.lects summary::-webkit-details-marker{display:none}.lects summary::after{content:"";flex:none;width:9px;height:9px;margin-right:6px;border:solid var(--sec);border-width:0 2px 2px 0;transform:rotate(45deg)}.lects details[open]>summary::after{transform:rotate(225deg)}
+.lects .res{margin:0 0 14px;padding-left:14px;border-left:3px solid var(--lin)}.barras.pct>div{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 46px}
+[data-modo=pc] #vista .cumple,[data-modo=pc] .lects,[data-modo=pc] #vista .res,[data-modo=pc] .vermas,[data-modo=pc] #vista .avance{max-width:760px}
